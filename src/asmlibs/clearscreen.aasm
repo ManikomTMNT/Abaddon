@@ -1,0 +1,54 @@
+
+clear_screen:
+    PUSH R1
+    PUSH R3
+    PUSH R4
+    PUSH R5
+    PUSH R6
+    PUSH R7
+    PUSH R8
+    PUSH R9
+    PUSH R10
+    PUSH R11
+
+    MOVI R8, 0
+    MOVI R9, 1
+    MOVI R10, 320
+    MOVI R11, 241
+    MOVI R1, 1
+
+clear_screen_loop_y:
+    clear_screen_loop_x:
+        ADD R8, R1
+        MOV R3, R8
+        MOV R4, R9
+
+        MOV R5, R12
+        MOV R6, R13
+        MOV R7, R14
+
+        GPUW R3
+        CMP R8, R10
+        JZ done_clear_screen_x
+        JMP clear_screen_loop_x
+
+    done_clear_screen_x:
+        MOVI R8, 0
+
+        ADD R9, R1
+        CMP R9, R11
+        JZ done_clear_screen
+        JMP clear_screen_loop_y
+
+done_clear_screen:
+    POP R11
+    POP R10
+    POP R9
+    POP R8
+    POP R7
+    POP R6
+    POP R5
+    POP R4
+    POP R3
+    POP R1
+    RET
