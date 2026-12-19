@@ -220,11 +220,6 @@ class CPU:
             b = lut[max(0, min(31, self.registers[ra + 2]))]
             self.fb[:] = bytes((r, g, b)) * (320 * 240)
 
-        elif op == 0x1F:  # SPLIT16 ra, rb -> ra = val >> 8, rb = val & 0xFF (from ra)
-            val = self.registers[ra]
-            self.registers[ra] = (val >> 8) & 0xFF
-            self.registers[rb] = val & 0xFF
-
 
         elif op == 0xFF:  # HLT
             self.halted = True

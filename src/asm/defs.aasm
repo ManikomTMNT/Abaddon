@@ -39,3 +39,11 @@
 # game vars (also 16 bit vals)
 #define PLAYER_X 0x8000
 #define PLAYER_Y 0x8002
+
+#define OBJECT_COUNT 0x8010
+#define OBJECT_ARRAY 0x8020
+
+#define OBJECT_SIZE 16
+#define MAX_OBJECTS 64
+
+# object map: 1 byte active | 2 bytes x | 2 bytes y | 2 bytes sprite id | etc

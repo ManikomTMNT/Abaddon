@@ -34,7 +34,7 @@ OPCODES = {
     "LOADB":  0x1B,
     "STOREB": 0x1C,
     "JMPR":   0x1D,
-    "GPUWIPE": 0x1E,
+    "GPUWIPE": 0x1E, #im a cheater
     "SPLIT16": 0x1F,
     "HLT":    0xFF,
     ".WORD":    0x2763,

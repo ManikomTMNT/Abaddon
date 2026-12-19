@@ -5,7 +5,66 @@ JMP game_start
 #snatch sprite.aasm
 #snatch defs.aasm
 
+spawn_obj:
+    # r0 x r1 y r2 sr id
+    MOVI R3, OBJECT_ARRAY
+
+    MOVI R4, 1
+    STOREB R3, R4 #active = 1
+    ADDI R3, 1
+
+    STORER R3, R0 # x
+    ADDI R3, 2
+
+    STORER R3, R1 # y
+    ADDI R3, 2
+
+    STORER R3, R2 # sprite id
+    RET
+
+update_objs:
+    MOVI R6, 0  # counter
+    MOVI R7, OBJECT_ARRAY  # slot base ptr
+    MOVI R8, MAX_OBJECTS
+
+update_objs_loop:
+    CMP R6, R8
+    JZ done_update_objs
+
+    LOADB R3, R7 # active byte (+0)
+    MOVI R4, 0
+    CMP R3, R4
+    JZ next_obj
+
+    PUSH R6
+    PUSH R7
+
+    ADDI R7, 1
+    LOADR R1, R7 # x
+    ADDI R7, 2
+    LOADR R2, R7 # y
+    ADDI R7, 2
+    LOADR R0, R7 # sprite_data
+
+    CALL draw_sprite
+
+    POP R7
+    POP R6
+
+next_obj:
+    ADDI R6, 1
+    ADDI R7, 16
+    JMP update_objs_loop
+
+done_update_objs:
+    RET
+
 game_start:
+    MOVI R0, 10
+    MOVI R1, 10
+    MOVI R2, sprite_data
+    CALL spawn_obj
+
     MOVI R12, 31
     MOVI R13, 31
     MOVI R14, 31
@@ -28,7 +87,6 @@ game_loop:
     CMP R6, R10
     JZ game_loop # wait
     MOV R10, R6
-
 
     MOVI R5, IO_KEYS
     LOADB R6, R5 # R6 = key bitmask
@@ -59,4 +117,5 @@ draw_frame:
     # DEB
 
     CALL draw_sprite
+    CALL update_objs
     RET
