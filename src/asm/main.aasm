@@ -17,9 +17,19 @@ game_start:
     MOVI R3, PLAYER_Y
     STORER R3, R2
 
+    MOVI R10, 0 # last seen tick
+
     CALL draw_frame
 
 game_loop:
+    #60fps!
+    MOVI R5, IO_TICK
+    LOADB R6, R5
+    CMP R6, R10
+    JZ game_loop # wait
+    MOV R10, R6
+
+
     MOVI R5, IO_KEYS
     LOADB R6, R5 # R6 = key bitmask
     MOVI R7, KEY_RIGHT

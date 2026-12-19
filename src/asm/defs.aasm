@@ -11,6 +11,8 @@
 # 0xE000-0xFEFF stack, grows down from 0xFEFE, so, yknow...
 # 0xFF00-0xFFFF memory mapped io
 
+#define IO_TICK 0xFF01
+
 #define CODE_END 0x7FFF
 #define GAME_RAM 0x8000
 #define SYS_VARS 0xC000

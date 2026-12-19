@@ -53,7 +53,7 @@ cpu = cpu.CPU(pix, virtual_surface)
 cpu.load_abin("asm/main.abin")
 
 clock = pygame.time.Clock()
-CPU_HZ = 1_000_000
+CPU_HZ = 500_000
 
 CYCLES_PER_FRAME = CPU_HZ // 60
 
@@ -79,6 +79,12 @@ def update_input(cpu):
 
     cpu.memory[0xFF00] = state #heres the map
 
+FRAME_TICK_ADDR = 0xFF01
+
+def update_frame_tick(cpu):
+    cpu.memory[FRAME_TICK_ADDR] = (cpu.memory[FRAME_TICK_ADDR] + 1) & 0xFF
+
+
 while running:
     for event in pygame.event.get():
         if event.type == pygame.QUIT:
@@ -92,3 +98,5 @@ while running:
 
     render(cpu.fb)
     clock.tick(60)
+
+    update_frame_tick(cpu);
