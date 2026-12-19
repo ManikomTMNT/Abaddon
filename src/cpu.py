@@ -23,8 +23,8 @@ class CPU:
 
     # gpu crap
     def gpu_write(self, x, y, r, g, b):
-        x -= 1
-        y -= 1
+        # x -= 1
+        # y -= 1
 
         if not (0 <= x < 320 and 0 <= y < 240):
             return 1

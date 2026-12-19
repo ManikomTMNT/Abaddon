@@ -88,18 +88,25 @@ def parse_number(value, defines=None):
 
     return int(value, 0)
 
-def preprocess(filename, defines=None, included=None):
+def preprocess(filename, defines=None, included=None, seen=None):
     if defines is None:
         defines = {}
 
     if included is None:
         included = []
 
+    if seen is None:
+        seen = set()
+
     filename = os.path.abspath(filename)
 
     if filename in included:
         raise ValueError(f"Recursive #snatch: {filename}")
 
+    if filename in seen: #already smwhere else
+        return [], defines
+
+    seen.add(filename)
     included = included + [filename]
 
     output = []
@@ -164,7 +171,8 @@ def preprocess(filename, defines=None, included=None):
             included_lines, defines = preprocess(
                 include_path,
                 defines,
-                included
+                included,
+                seen
             )
 
             output.extend(included_lines)

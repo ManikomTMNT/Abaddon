@@ -44,7 +44,7 @@ def render() -> None:
 virtual_surface = pygame.Surface((320, 240))
 
 cpu = cpu.CPU(pix, virtual_surface)
-cpu.load_abin("test.abin")
+cpu.load_abin("asm/main.abin")
 
 clock = pygame.time.Clock()
 CPU_HZ = 1_500_000

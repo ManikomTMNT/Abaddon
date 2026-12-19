@@ -1,0 +1,48 @@
+JMP game_start
+
+#snatch lib/clearscreen.aasm
+#snatch lib/drawsprite.aasm
+#snatch sprite.aasm
+#snatch defs.aasm
+
+game_start:
+    MOVI R12, 31
+    MOVI R13, 31
+    MOVI R14, 31
+
+    # set player x & y to 6
+    MOVI R2, 60
+    MOVI R3, PLAYER_X
+    STORER R3, R2
+
+    MOVI R3, PLAYER_Y
+    STORER R3, R2
+
+    CALL draw_frame
+
+game_loop:
+    MOVI R5, IO_KEYS
+    LOADB R6, R5 # R6 = key bitmask
+    MOVI R7, KEY_RIGHT
+    AND R6, R7 # zero if right not pressd
+    JZ game_loop  # poll
+
+    ADDI R10, 5
+    CALL draw_frame
+    JMP game_loop
+
+draw_frame:
+    # player draw args
+    CALL clear_screen
+    MOVI R0, sprite_data
+
+    MOVI R3, PLAYER_X
+    LOADR R1, R3
+
+    MOVI R3, PLAYER_Y
+    LOADR R2, R3
+
+    # DEB
+
+    CALL draw_sprite
+    RET
