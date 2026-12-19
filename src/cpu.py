@@ -18,23 +18,23 @@ class CPU:
         self.deb_ind = 0;
         self.display = disp;
 
+        self.fb = bytearray(320 * 240 * 3)
         # OPTIMIZATION!!!
         self.lut = [round(i * 255 / 31) for i in range(32)]
 
     # gpu crap
     def gpu_write(self, x, y, r, g, b):
-        # x -= 1
-        # y -= 1
-
+        # i had to kill the easy gpu methos & im pretty unhappy rn
         if not (0 <= x < 320 and 0 <= y < 240):
             return 1
 
-        color = (
-            self.lut[max(0, min(31, r))],
-            self.lut[max(0, min(31, g))],
-            self.lut[max(0, min(31, b))]
-        )
-        self.surface.set_at((x, y), color)
+        # i know not using width & height variable will come back to bite me someday
+        lut = self.lut
+        idx = (y * 320 + x) * 3
+        fb = self.fb
+        fb[idx] = lut[r if 0 <= r <= 31 else (0 if r < 0 else 31)]
+        fb[idx + 1] = lut[g if 0 <= g <= 31 else (0 if g < 0 else 31)]
+        fb[idx + 2] = lut[b if 0 <= b <= 31 else (0 if b < 0 else 31)]
         return 0
 
     # memory crap
@@ -214,9 +214,11 @@ class CPU:
             self.pc = self.registers[ra]
 
         elif op == 0x1E:  # WIPE
-            for j in range(0, 240):
-                for i in range(0, 320):
-                    self.gpu_write(i, j, self.registers[ra], self.registers[ra+1], self.registers[ra+2]);
+            lut = self.lut
+            r = lut[max(0, min(31, self.registers[ra]))]
+            g = lut[max(0, min(31, self.registers[ra + 1]))]
+            b = lut[max(0, min(31, self.registers[ra + 2]))]
+            self.fb[:] = bytes((r, g, b)) * (320 * 240)
 
         elif op == 0x1F:  # SPLIT16 ra, rb -> ra = val >> 8, rb = val & 0xFF (from ra)
             val = self.registers[ra]

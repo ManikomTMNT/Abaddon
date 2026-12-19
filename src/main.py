@@ -27,18 +27,24 @@ def pix_rect(display, x: int, y: int, width: int, height: int, color: tuple):
 def pix_fill(display, color:tuple):
     pix_rect(display, 1, 1, virtual_width, virtual_height, color)
 
-def render() -> None:
+# def render() -> None:
+#     pygame.transform.scale(virtual_surface, (960, 720), screen)
+# #     for y, vert in enumerate(pix):
+# #         for x, color in enumerate(vert):
+# #             # 0-64 over 255??
+# #             scale = 255 / 31
+# #
+# #             pygame.draw.rect(
+# #                 screen,
+# #                 tuple(int(c * scale) for c in color),
+# #                 (x * 3, y * 3, 3, 3)
+# #             )
+#     pygame.display.flip()
+
+def render(f) -> None:
+    frame = pygame.image.frombuffer(f, (virtual_width, virtual_height), "RGB")
+    virtual_surface.blit(frame, (0, 0))
     pygame.transform.scale(virtual_surface, (960, 720), screen)
-#     for y, vert in enumerate(pix):
-#         for x, color in enumerate(vert):
-#             # 0-64 over 255??
-#             scale = 255 / 31
-#
-#             pygame.draw.rect(
-#                 screen,
-#                 tuple(int(c * scale) for c in color),
-#                 (x * 3, y * 3, 3, 3)
-#             )
     pygame.display.flip()
 
 virtual_surface = pygame.Surface((320, 240))
@@ -47,7 +53,7 @@ cpu = cpu.CPU(pix, virtual_surface)
 cpu.load_abin("asm/main.abin")
 
 clock = pygame.time.Clock()
-CPU_HZ = 1_500_000
+CPU_HZ = 1_000_000
 
 CYCLES_PER_FRAME = CPU_HZ // 60
 
@@ -84,5 +90,5 @@ while running:
             break
         cpu.step()
 
-    render()
+    render(cpu.fb)
     clock.tick(60)
