@@ -213,6 +213,11 @@ class CPU:
         elif op == 0x1D:  # JMPR ra (pc = ra)
             self.pc = self.registers[ra]
 
+        elif op == 0x1E:  # WIPE
+            for j in range(0, 240):
+                for i in range(0, 320):
+                    self.gpu_write(i, j, self.registers[ra], self.registers[ra+1], self.registers[ra+2]);
+
         elif op == 0x1F:  # SPLIT16 ra, rb -> ra = val >> 8, rb = val & 0xFF (from ra)
             val = self.registers[ra]
             self.registers[ra] = (val >> 8) & 0xFF

@@ -34,6 +34,7 @@ OPCODES = {
     "LOADB":  0x1B,
     "STOREB": 0x1C,
     "JMPR":   0x1D,
+    "GPUWIPE": 0x1E,
     "SPLIT16": 0x1F,
     "HLT":    0xFF,
     ".WORD":    0x2763,
@@ -303,14 +304,11 @@ def assemble(filename):
 
                 ra = parse_register(args[0])
 
-            elif mnemonic == "GPUW":
+            elif mnemonic in ("GPUW", "GPUWIPE"):
                 if len(args) != 1:
                     raise ValueError("Expected starting register")
 
                 ra = parse_register(args[0])
-
-                if ra > 11:
-                    raise ValueError("GPUW requires five consecutive registers")
 
             elif mnemonic == ".WORD":
                 if len(args) != 2:
