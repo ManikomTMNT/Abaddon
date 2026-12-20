@@ -76,17 +76,6 @@ game_start:
     MOVI R2, sprite_data
     CALL spawn_obj
 
-    MOVI R12, 31
-    MOVI R13, 31
-    MOVI R14, 31
-
-    # set player x & y to 6
-    MOVI R2, 60
-    STORE R2, PLAYER_X
-
-    MOVI R3, PLAYER_Y
-    STORER R3, R2
-
     MOVI R10, 0 # last seen tick
 
     CALL draw_frame
@@ -99,15 +88,11 @@ game_loop:
     JZ game_loop # wait
     MOV R10, R6
 
-    MOVI R5, IO_KEYS
-    LOADB R6, R5 # R6 = key bitmask
-    MOVI R7, KEY_RIGHT
-    AND R6, R7 # zero if right not pressd
-    JZ game_loop  # poll
-
-    LOAD R1, PLAYER_X
-    ADDI R1, 1
-    STORE R1, PLAYER_X
+    # MOVI R5, IO_KEYS
+    # LOADB R6, R5 # R6 = key bitmask
+    # MOVI R7, KEY_RIGHT
+    # AND R6, R7 # zero if right not pressd
+    # JZ game_loop  # poll
 
     CALL draw_frame
     JMP game_loop
@@ -117,17 +102,6 @@ draw_frame:
     MOVI R1, 31
     MOVI R2, 31
     GPUWIPE R0
-
-    # player draw args
-    MOVI R0, sprite_data
-
-    LOAD R1, PLAYER_X
-
-    LOAD R2, PLAYER_Y
-
-    # DEB
-
-    CALL draw_sprite
     CALL update_objs
 
     BLIT

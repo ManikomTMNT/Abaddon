@@ -432,9 +432,6 @@ fn main() {
     window.set_target_fps(60);
 
     let mut buffer = vec![0; W * H];
-    let mut frames = 0;
-    let mut last = std::time::Instant::now();
-    // in the loop, after update_with_buffer:
     while window.is_open() {
         update_input(&mut cpu, &window);
         tick = tick.wrapping_add(1);
@@ -454,11 +451,5 @@ fn main() {
 
         // present
         window.update_with_buffer(&buffer, W, H).unwrap();
-        frames += 1;
-        if last.elapsed().as_secs() >= 1 {
-            println!("{} fps", frames);
-            frames = 0;
-            last = std::time::Instant::now();
-        }
     }
 }
