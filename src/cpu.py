@@ -19,6 +19,8 @@ class CPU:
         self.display = disp;
 
         self.fb = bytearray(320 * 240 * 3)
+        self.fb_real = bytearray(320 * 240 * 3)
+
         # OPTIMIZATION!!!
         self.lut = [round(i * 255 / 31) for i in range(32)]
 
@@ -82,150 +84,185 @@ class CPU:
 
     # exec
     def step(self):
+        # single steppo
+        self.run_cycles(1)
+
+    def run_cycles(self, n):
         if self.halted:
             return
 
-        op = self.read8(self.pc)
-        ra = self.read8(self.pc + 1)
-        rb = self.read8(self.pc + 2)
-        imm8 = self.read8(self.pc + 3)
+        mem = self.memory
+        regs = self.registers
+        fb = self.fb
+        lut = self.lut
+        pc = self.pc
+        sp = self.sp
+        flags = self.flags
 
-        self.pc = (self.pc + 4) & 0xFFFF
+        try:
+            for _ in range(n):
+                op, ra, rb, imm8 = mem[pc:pc + 4]
+                pc = (pc + 4) & 0xFFFF
 
-        # merg the last two bytes for 16 bit imm's
-        imm16 = (rb << 8) | imm8
+                if op == 0x01:  # MOVI
+                    regs[ra] = (rb << 8) | imm8
 
-        if op == 0x00:  # NOP
-            pass
+                elif op == 0x02:  # ADDI
+                    v = (regs[ra] + ((rb << 8) | imm8)) & 0xFFFF
+                    regs[ra] = v
+                    flags = 1 if v == 0 else (2 if v & 0x8000 else 0)
 
-        elif op == 0x01:  # MOVI
-            self.registers[ra] = imm16
+                elif op == 0x0B:  # CMP
+                    v = (regs[ra] - regs[rb]) & 0xFFFF
+                    flags = 1 if v == 0 else (2 if v & 0x8000 else 0)
 
-        elif op == 0x02:  # ADDI
-            result = self.registers[ra] + imm16
-            self.registers[ra] = result & 0xFFFF
-            self.update_flags(result)
+                elif op == 0x0C:  # JZ
+                    if flags & 1:
+                        pc = (rb << 8) | imm8
 
-        elif op == 0x03:  # JMP
-            self.pc = imm16
+                elif op == 0x05:  # JNZ
+                    if not (flags & 1):
+                        pc = (rb << 8) | imm8
 
-        elif op == 0x04:  # SUBI
-            result = self.registers[ra] - imm16
-            self.registers[ra] = result & 0xFFFF
-            self.update_flags(result)
+                elif op == 0x06:  # MOV
+                    regs[ra] = regs[rb]
 
-        elif op == 0x05:  # JNZ
-            if not (self.flags & 1):
-                self.pc = imm16
+                elif op == 0x03:  # JMP
+                    pc = (rb << 8) | imm8
 
-        elif op == 0x06:  # MOV
-            self.registers[ra] = self.registers[rb]
+                elif op == 0x19:  # LOADR ra, rb  (ra = mem16[rb])
+                    a = regs[rb]
+                    regs[ra] = (mem[a] << 8) | mem[a + 1]
 
-        elif op == 0x07:  # ADD
-            result = self.registers[ra] + self.registers[rb]
-            self.registers[ra] = result & 0xFFFF
-            self.update_flags(result)
+                elif op == 0x1B:  # LOADB ra, rb
+                    regs[ra] = mem[regs[rb]]
 
-        elif op == 0x08:  # SUB
-            result = self.registers[ra] - self.registers[rb]
-            self.registers[ra] = result & 0xFFFF
-            self.update_flags(result)
+                elif op == 0x15:  # GPUW
+                    x = regs[ra]
+                    y = regs[ra + 1]
+                    if x < 320 and y < 240:
+                        r = regs[ra + 2]
+                        g = regs[ra + 3]
+                        b = regs[ra + 4]
+                        i = (y * 320 + x) * 3
+                        fb[i] = lut[r if r < 32 else 31]
+                        fb[i + 1] = lut[g if g < 32 else 31]
+                        fb[i + 2] = lut[b if b < 32 else 31]
 
-        elif op == 0x09:  # LOAD
-            self.registers[ra] = self.read16(imm16)
+                elif op == 0x07:  # ADD
+                    v = (regs[ra] + regs[rb]) & 0xFFFF
+                    regs[ra] = v
+                    flags = 1 if v == 0 else (2 if v & 0x8000 else 0)
 
-        elif op == 0x0A:  # STORE
-            self.write16(imm16, self.registers[ra])
+                elif op == 0x08:  # SUB
+                    v = (regs[ra] - regs[rb]) & 0xFFFF
+                    regs[ra] = v
+                    flags = 1 if v == 0 else (2 if v & 0x8000 else 0)
 
-        elif op == 0x0B:  # CMP
-            result = self.registers[ra] - self.registers[rb]
-            self.update_flags(result)
+                elif op == 0x04:  # SUBI
+                    v = (regs[ra] - ((rb << 8) | imm8)) & 0xFFFF
+                    regs[ra] = v
+                    flags = 1 if v == 0 else (2 if v & 0x8000 else 0)
 
-        elif op == 0x0C:  # JZ
-            if self.flags & 1:
-                self.pc = imm16
+                elif op == 0x17:  # CALL imm16
+                    sp = (sp - 2) & 0xFFFF
+                    mem[sp] = pc >> 8  # pc already points at the next instruction
+                    mem[sp + 1] = pc & 0xFF
+                    pc = (rb << 8) | imm8
 
-        elif op == 0x0D:  # AND
-            self.registers[ra] &= self.registers[rb]
-            self.update_flags(self.registers[ra])
+                elif op == 0x18:  # RET
+                    pc = (mem[sp] << 8) | mem[sp + 1]
+                    sp = (sp + 2) & 0xFFFF
 
-        elif op == 0x0E:  # OR
-            self.registers[ra] |= self.registers[rb]
-            self.update_flags(self.registers[ra])
+                elif op == 0x13:  # PUSH
+                    v = regs[ra]
+                    sp = (sp - 2) & 0xFFFF
+                    mem[sp] = v >> 8
+                    mem[sp + 1] = v & 0xFF
 
-        elif op == 0x0F:  # XOR
-            self.registers[ra] ^= self.registers[rb]
-            self.update_flags(self.registers[ra])
+                elif op == 0x14:  # POP
+                    regs[ra] = (mem[sp] << 8) | mem[sp + 1]
+                    sp = (sp + 2) & 0xFFFF
 
-        elif op == 0x10:  # NOT
-            self.registers[ra] = (~self.registers[ra]) & 0xFFFF
-            self.update_flags(self.registers[ra])
+                elif op == 0x1A:  # STORER ra, rb (mem16[ra] = rb)
+                    a = regs[ra]
+                    v = regs[rb]
+                    mem[a] = v >> 8
+                    mem[a + 1] = v & 0xFF
 
-        elif op == 0x11:  # SHL
-            self.registers[ra] = (
-                self.registers[ra] << 1
-            ) & 0xFFFF
-            self.update_flags(self.registers[ra])
+                elif op == 0x1C:  # STOREB ra, rb
+                    mem[regs[ra]] = regs[rb] & 0xFF
 
-        elif op == 0x12:  # SHR
-            self.registers[ra] >>= 1
-            self.update_flags(self.registers[ra])
+                elif op == 0x09:  # LOAD
+                    a = (rb << 8) | imm8
+                    regs[ra] = (mem[a] << 8) | mem[a + 1]
 
-        elif op == 0x13:  # PUSH
-            self.push(self.registers[ra])
+                elif op == 0x0A:  # STORE
+                    a = (rb << 8) | imm8
+                    v = regs[ra]
+                    mem[a] = v >> 8
+                    mem[a + 1] = v & 0xFF
 
-        elif op == 0x14:  # POP
-            self.registers[ra] = self.pop()
+                elif op == 0x0D:  # AND
+                    v = regs[ra] & regs[rb]
+                    regs[ra] = v
+                    flags = 1 if v == 0 else (2 if v & 0x8000 else 0)
 
-        elif op == 0x15:  # GPUW
-            self.gpu_write(
-                self.registers[ra], #x
-                self.registers[ra + 1],#y
-                self.registers[ra + 2], #r
-                self.registers[ra + 3], #g
-                self.registers[ra + 4] #b
-            )
+                elif op == 0x0E:  # OR
+                    v = regs[ra] | regs[rb]
+                    regs[ra] = v
+                    flags = 1 if v == 0 else (2 if v & 0x8000 else 0)
 
-        elif op == 0x16:  # DEB
-            regs = ", ".join(f"R{i}:{r}" for i, r in enumerate(self.registers))
-            print(f"REG DUMP {self.deb_ind}:\n{regs}")
-            self.deb_ind += 1
+                elif op == 0x0F:  # XOR
+                    v = regs[ra] ^ regs[rb]
+                    regs[ra] = v
+                    flags = 1 if v == 0 else (2 if v & 0x8000 else 0)
 
-        elif op == 0x17:  # CALL imm16
-            self.push(self.pc) # pc is already pointing to the nxt instruction
-            self.pc = imm16
+                elif op == 0x10:  # NOT
+                    v = (~regs[ra]) & 0xFFFF
+                    regs[ra] = v
+                    flags = 1 if v == 0 else (2 if v & 0x8000 else 0)
 
-        elif op == 0x18:  # RET
-            self.pc = self.pop()
+                elif op == 0x11:  # SHL
+                    v = (regs[ra] << 1) & 0xFFFF
+                    regs[ra] = v
+                    flags = 1 if v == 0 else (2 if v & 0x8000 else 0)
 
-        elif op == 0x19:  # LOADR ra, rb  (ra = mem16[rb])
-            self.registers[ra] = self.read16(self.registers[rb])
+                elif op == 0x12:  # SHR
+                    v = regs[ra] >> 1
+                    regs[ra] = v
+                    flags = 1 if v == 0 else (2 if v & 0x8000 else 0)
 
-        elif op == 0x1A:  # STORER ra, rb (mem16[ra] = rb)
-            self.write16(self.registers[ra], self.registers[rb])
+                elif op == 0x1D:  # JMPR ra (pc = ra)
+                    pc = regs[ra]
 
-        elif op == 0x1B:  # LOADB ra, rb
-            self.registers[ra] = self.read8(self.registers[rb])
+                elif op == 0x00:  # NOP
+                    pass
 
-        elif op == 0x1C:  # STOREB ra, rb
-            self.write8(self.registers[ra], self.registers[rb])
+                elif op == 0x16:  # DEB
+                    dump = ", ".join(f"R{i}:{r}" for i, r in enumerate(regs))
+                    print(f"REG DUMP {self.deb_ind}:\n{dump}")
+                    self.deb_ind += 1
 
-        elif op == 0x1D:  # JMPR ra (pc = ra)
-            self.pc = self.registers[ra]
+                elif op == 0x1E:  # WIPE
+                    r = lut[max(0, min(31, regs[ra]))]
+                    g = lut[max(0, min(31, regs[ra + 1]))]
+                    b = lut[max(0, min(31, regs[ra + 2]))]
+                    fb[:] = bytes((r, g, b)) * (320 * 240)
 
-        elif op == 0x1E:  # WIPE
-            lut = self.lut
-            r = lut[max(0, min(31, self.registers[ra]))]
-            g = lut[max(0, min(31, self.registers[ra + 1]))]
-            b = lut[max(0, min(31, self.registers[ra + 2]))]
-            self.fb[:] = bytes((r, g, b)) * (320 * 240)
+                elif op == 0x20:  # BLIT
+                    self.fb_real[:] = fb
 
+                elif op == 0xFF:  # HLT
+                    self.halted = True
+                    break
 
-        elif op == 0xFF:  # HLT
-            self.halted = True
-
-        else:
-            raise RuntimeError(f"Invalid opcode {op:#04x} at {self.pc - 4:#06x}")
+                else:
+                    raise RuntimeError(f"Invalid opcode {op:#04x} at {pc - 4:#06x}")
+        finally:
+            self.pc = pc
+            self.sp = sp
+            self.flags = flags
 
     def load_abin(self, filename, address=0):
         instructions = []

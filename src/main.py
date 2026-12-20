@@ -96,7 +96,7 @@ while running:
             break
         cpu.step()
 
-    render(cpu.fb)
+    render(cpu.fb_real)
     clock.tick(60)
 
     update_frame_tick(cpu);

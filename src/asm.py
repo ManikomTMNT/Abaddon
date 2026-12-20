@@ -37,6 +37,7 @@ OPCODES = {
     "GPUWIPE": 0x1E, #im a cheater
     "SPLIT16": 0x1F,
     "HLT":    0xFF,
+    "BLIT":    0x20,
     ".WORD":    0x2763,
     ".ASCII": 0x2764,
 
@@ -242,7 +243,7 @@ def assemble(filename):
             rb = 0
             imm = 0
 
-            if mnemonic in ("NOP", "HLT", "RET"):
+            if mnemonic in ("NOP", "HLT", "RET", "BLIT"):
                 if args:
                     raise ValueError("Instruction takes no arguments")
 
