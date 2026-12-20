@@ -70,6 +70,7 @@ done_update_objs:
     RET
 
 game_start:
+    DEB
     MOVI R0, 10
     MOVI R1, 10
     MOVI R2, sprite_data

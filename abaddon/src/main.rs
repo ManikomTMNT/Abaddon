@@ -1,5 +1,13 @@
+use minifb::{Key, KeyRepeat, Scale, Window, WindowOptions};
 use std::fs;
 use std::io;
+
+const W: usize = 320;
+const H: usize = 240;
+
+const CPU_HZ: u32 = 500_000;
+
+const CYCLES_PER_FRAME: u32 = CPU_HZ / 60;
 
 struct CPU {
     sp: u16,
@@ -48,22 +56,225 @@ impl CPU {
                 println!("PC overflow!!");
             }
 
-            // op, ra, rb, imm8 = mem[pc:pc + 4]
-            let op: u8 = self.memory[self.pc as usize];
-            let ra: u8 = self.memory[self.pc as usize + 1];
-            let rb: u8 = self.memory[self.pc as usize + 2];
-            let imm8: u8 = self.memory[self.pc as usize + 3];
+            let pc = self.pc;
+            let op = self.memory[pc as usize];
+            let ra = self.memory[pc.wrapping_add(1) as usize];
+            let rb = self.memory[pc.wrapping_add(2) as usize];
+            let imm8 = self.memory[pc.wrapping_add(3) as usize];
 
-            self.pc = (self.pc + 4) & 0xFFFF;
+            self.pc = pc.wrapping_add(4);
+
+            let a = (ra & 0xF) as usize; // reg index from ra
+            let b = (rb & 0xF) as usize; // ereg index from rb
+            let imm16: u16 = ((rb as u16) << 8) | imm8 as u16;
 
             match op {
-                0x01 => {
-                    // MOVI
-                    self.regs[ra as usize] = ((rb as u16) << 8) | (imm8 as u16)
+                0x00 => {} // NOP
+
+                0x01 => self.regs[a] = imm16, // MOVI
+
+                0x02 => {
+                    // ADDI
+                    let v = self.regs[a].wrapping_add(imm16);
+                    self.regs[a] = v;
+                    self.set_flags(v);
                 }
-                _ => {
-                    println!("Instruction not found; {}", op);
+
+                0x03 => self.pc = imm16, // JMP
+
+                0x04 => {
+                    // SUBI
+                    let v = self.regs[a].wrapping_sub(imm16);
+                    self.regs[a] = v;
+                    self.set_flags(v);
+                }
+
+                0x05 => {
+                    // JNZ
+                    if self.flags & 1 == 0 {
+                        self.pc = imm16;
+                    }
+                }
+
+                0x06 => self.regs[a] = self.regs[b], // MOV
+
+                0x07 => {
+                    // ADD
+                    let v = self.regs[a].wrapping_add(self.regs[b]);
+                    self.regs[a] = v;
+                    self.set_flags(v);
+                }
+
+                0x08 => {
+                    // SUB
+                    let v = self.regs[a].wrapping_sub(self.regs[b]);
+                    self.regs[a] = v;
+                    self.set_flags(v);
+                }
+
+                0x09 => self.regs[a] = self.read16(imm16), // LOAD
+
+                0x0A => {
+                    // STORE
+                    let v = self.regs[a];
+                    self.write16(imm16, v);
+                }
+
+                0x0B => {
+                    // CMP
+                    let v = self.regs[a].wrapping_sub(self.regs[b]);
+                    self.set_flags(v);
+                }
+
+                0x0C => {
+                    // JZ
+                    if self.flags & 1 != 0 {
+                        self.pc = imm16;
+                    }
+                }
+
+                0x0D => {
+                    // AND
+                    let v = self.regs[a] & self.regs[b];
+                    self.regs[a] = v;
+                    self.set_flags(v);
+                }
+
+                0x0E => {
+                    // OR
+                    let v = self.regs[a] | self.regs[b];
+                    self.regs[a] = v;
+                    self.set_flags(v);
+                }
+
+                0x0F => {
+                    // XOR
+                    let v = self.regs[a] ^ self.regs[b];
+                    self.regs[a] = v;
+                    self.set_flags(v);
+                }
+
+                0x10 => {
+                    // NOT
+                    let v = !self.regs[a];
+                    self.regs[a] = v;
+                    self.set_flags(v);
+                }
+
+                0x11 => {
+                    // SHL
+                    let v = self.regs[a] << 1;
+                    self.regs[a] = v;
+                    self.set_flags(v);
+                }
+
+                0x12 => {
+                    // SHR
+                    let v = self.regs[a] >> 1;
+                    self.regs[a] = v;
+                    self.set_flags(v);
+                }
+
+                0x13 => {
+                    // PUSH
+                    let v = self.regs[a];
+                    self.push(v);
+                }
+
+                0x14 => {
+                    // POP
+                    self.regs[a] = self.pop();
+                }
+
+                0x15 => {
+                    // GPUW
+                    let x = self.regs[a];
+                    let y = self.regs[(a + 1) & 0xF];
+                    if x < 320 && y < 240 {
+                        let r = self.color(self.regs[(a + 2) & 0xF]);
+                        let g = self.color(self.regs[(a + 3) & 0xF]);
+                        let bl = self.color(self.regs[(a + 4) & 0xF]);
+                        let i = (y as usize * 320 + x as usize) * 3;
+                        self.fb[i] = r;
+                        self.fb[i + 1] = g;
+                        self.fb[i + 2] = bl;
+                    }
+                }
+
+                0x16 => {
+                    // DEB
+                    let dump = self
+                        .regs
+                        .iter()
+                        .enumerate()
+                        .map(|(i, r)| format!("R{i}:{r}"))
+                        .collect::<Vec<_>>()
+                        .join(", ");
+                    println!("REG DUMP:\n{}", dump);
+                }
+
+                0x17 => {
+                    // CALL imm16 (pc already points at next inst)
+                    let ret = self.pc;
+                    self.push(ret);
+                    self.pc = imm16;
+                }
+
+                0x18 => {
+                    // RET
+                    self.pc = self.pop();
+                }
+
+                0x19 => {
+                    // LOADR ra, rb  (ra = mem16[rb])
+                    let addr = self.regs[b];
+                    self.regs[a] = self.read16(addr);
+                }
+
+                0x1A => {
+                    // STORER ra, rb (mem16[ra] = rb)
+                    let addr = self.regs[a];
+                    let v = self.regs[b];
+                    self.write16(addr, v);
+                }
+
+                0x1B => {
+                    // LOADB ra, rb
+                    self.regs[a] = self.memory[self.regs[b] as usize] as u16;
+                }
+
+                0x1C => {
+                    // STOREB ra, rb
+                    let addr = self.regs[a] as usize;
+                    self.memory[addr] = (self.regs[b] & 0xFF) as u8;
+                }
+
+                0x1D => self.pc = self.regs[a], // JMPR
+
+                0x1E => {
+                    // WIPE
+                    let px = [
+                        self.color(self.regs[a]),
+                        self.color(self.regs[(a + 1) & 0xF]),
+                        self.color(self.regs[(a + 2) & 0xF]),
+                    ];
+                    for chunk in self.fb.chunks_exact_mut(3) {
+                        chunk.copy_from_slice(&px);
+                    }
+                }
+
+                0x20 => self.fb_back.copy_from_slice(&self.fb), // BLIT
+
+                0xFF => {
+                    // HLT
                     self.halted = true;
+                    break;
+                }
+
+                _ => {
+                    println!("Invalid opcode {:#04x} at {:#06x}", op, pc);
+                    self.halted = true;
+                    break;
                 }
             }
         }
@@ -132,13 +343,90 @@ impl CPU {
         self.load_program(&instructions, address);
         Ok(())
     }
+
+    // other misc crap
+    #[inline]
+    fn set_flags(&mut self, v: u16) {
+        self.flags = if v == 0 {
+            1
+        } else if v & 0x8000 != 0 {
+            2
+        } else {
+            0
+        };
+    }
+
+    #[inline]
+    fn read16(&self, addr: u16) -> u16 {
+        let hi = self.memory[addr as usize] as u16;
+        let lo = self.memory[addr.wrapping_add(1) as usize] as u16;
+        (hi << 8) | lo
+    }
+
+    #[inline]
+    fn write16(&mut self, addr: u16, v: u16) {
+        self.memory[addr as usize] = (v >> 8) as u8;
+        self.memory[addr.wrapping_add(1) as usize] = (v & 0xFF) as u8;
+    }
+
+    #[inline]
+    fn push(&mut self, v: u16) {
+        self.sp = self.sp.wrapping_sub(2);
+        self.write16(self.sp, v);
+    }
+
+    #[inline]
+    fn pop(&mut self) -> u16 {
+        let v = self.read16(self.sp);
+        self.sp = self.sp.wrapping_add(2);
+        v
+    }
+
+    #[inline]
+    fn color(&self, v: u16) -> u8 {
+        self.lut[v.min(31) as usize]
+    }
 }
 
 fn main() {
-    let mut test_cpu: CPU = CPU::new();
-    let _ = test_cpu.load_abin("main.abin", 0x0);
+    let mut cpu: CPU = CPU::new();
+    let _ = cpu.load_abin("main.abin", 0x0);
 
-    loop {
-        test_cpu.run(Some(1));
+    let mut window = Window::new(
+        "abaddon",
+        W,
+        H,
+        WindowOptions {
+            scale: Scale::X2, // 320 240 to 1280 x 960?
+            ..WindowOptions::default()
+        },
+    )
+    .expect("failed to open window");
+
+    window.set_target_fps(60);
+
+    let mut buffer = vec![0; W * H];
+
+    while window.is_open() {
+        cpu.run(Some(CYCLES_PER_FRAME as usize));
+
+        // input
+        if window.is_key_down(Key::Right) {
+            println!("sss");
+        }
+
+        // draw
+        // buffer.fill(0x000000);
+        // buffer[100 * W + 100] = 0xFF0000;
+
+        for (i, px) in buffer.iter_mut().enumerate() {
+            let j = i * 3;
+            *px = ((cpu.fb_back[j] as u32) << 16)
+                | ((cpu.fb_back[j + 1] as u32) << 8)
+                | cpu.fb_back[j + 2] as u32;
+        }
+
+        // present
+        window.update_with_buffer(&buffer, W, H).unwrap();
     }
 }
