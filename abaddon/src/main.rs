@@ -1,11 +1,11 @@
-use minifb::{Key, KeyRepeat, Scale, Window, WindowOptions};
+use minifb::{Key, Scale, Window, WindowOptions};
 use std::fs;
 use std::io;
 
 const W: usize = 320;
 const H: usize = 240;
 
-const CPU_HZ: u32 = 500_000;
+const CPU_HZ: u32 = 8_000_000;
 
 const CYCLES_PER_FRAME: u32 = CPU_HZ / 60;
 
@@ -388,9 +388,35 @@ impl CPU {
     }
 }
 
+const INPUT_ADDR: usize = 0xFF00;
+const IO_TICK: usize = 0xFF01;
+
+const BUTTONS: [(Key, u8); 8] = [
+    (Key::Up, 1 << 0),
+    (Key::Down, 1 << 1),
+    (Key::Left, 1 << 2),
+    (Key::Right, 1 << 3),
+    (Key::Z, 1 << 4),
+    (Key::X, 1 << 5),
+    (Key::Enter, 1 << 6),
+    (Key::RightShift, 1 << 7),
+];
+
+fn update_input(cpu: &mut CPU, window: &Window) {
+    let mut state = 0u8;
+    for &(key, bit) in BUTTONS.iter() {
+        if window.is_key_down(key) {
+            state |= bit;
+        }
+    }
+    cpu.memory[INPUT_ADDR] = state; // here's the map
+}
+
 fn main() {
     let mut cpu: CPU = CPU::new();
-    let _ = cpu.load_abin("main.abin", 0x0);
+    let _ = cpu.load_abin("asm/main.abin", 0x0);
+
+    let mut tick: u8 = 0;
 
     let mut window = Window::new(
         "abaddon",
@@ -406,14 +432,14 @@ fn main() {
     window.set_target_fps(60);
 
     let mut buffer = vec![0; W * H];
-
+    let mut frames = 0;
+    let mut last = std::time::Instant::now();
+    // in the loop, after update_with_buffer:
     while window.is_open() {
+        update_input(&mut cpu, &window);
+        tick = tick.wrapping_add(1);
+        cpu.memory[IO_TICK] = tick;
         cpu.run(Some(CYCLES_PER_FRAME as usize));
-
-        // input
-        if window.is_key_down(Key::Right) {
-            println!("sss");
-        }
 
         // draw
         // buffer.fill(0x000000);
@@ -428,5 +454,11 @@ fn main() {
 
         // present
         window.update_with_buffer(&buffer, W, H).unwrap();
+        frames += 1;
+        if last.elapsed().as_secs() >= 1 {
+            println!("{} fps", frames);
+            frames = 0;
+            last = std::time::Instant::now();
+        }
     }
 }

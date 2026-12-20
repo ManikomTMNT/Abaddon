@@ -1,0 +1,135 @@
+JMP game_start
+
+#snatch lib/clearscreen.aasm
+#snatch lib/drawsprite.aasm
+#snatch sprite.aasm
+#snatch defs.aasm
+
+spawn_obj:
+    # r0 x r1 y r2 sr id
+    MOVI R3, OBJECT_ARRAY
+
+spawn_obj_loop:
+    LOADB R4, R3 # active
+    MOVI R5, 0
+    CMP R4, R5
+    JZ spawn_obj_create
+
+    ADDI R3, 16
+    JMP spawn_obj_loop
+
+spawn_obj_create:
+    MOVI R4, 1
+    STOREB R3, R4 #active = 1
+    ADDI R3, 1
+
+    STORER R3, R0 # x
+    ADDI R3, 2
+
+    STORER R3, R1 # y
+    ADDI R3, 2
+
+    STORER R3, R2 # sprite id
+    RET
+
+update_objs:
+    MOVI R6, 0  # counter
+    MOVI R7, OBJECT_ARRAY  # slot base ptr
+    MOVI R8, MAX_OBJECTS
+
+update_objs_loop:
+    CMP R6, R8
+    JZ done_update_objs
+
+    LOADB R3, R7 # active byte (+0)
+    MOVI R4, 0
+    CMP R3, R4
+    JZ next_obj
+
+    PUSH R6
+    PUSH R7
+
+    ADDI R7, 1
+    LOADR R1, R7 # x
+    ADDI R7, 2
+    LOADR R2, R7 # y
+    ADDI R7, 2
+    LOADR R0, R7 # sprite_data
+
+    CALL draw_sprite
+
+    POP R7
+    POP R6
+
+next_obj:
+    ADDI R6, 1
+    ADDI R7, 16
+    JMP update_objs_loop
+
+done_update_objs:
+    RET
+
+game_start:
+    DEB
+    MOVI R0, 10
+    MOVI R1, 10
+    MOVI R2, sprite_data
+    CALL spawn_obj
+
+    MOVI R12, 31
+    MOVI R13, 31
+    MOVI R14, 31
+
+    # set player x & y to 6
+    MOVI R2, 60
+    STORE R2, PLAYER_X
+
+    MOVI R3, PLAYER_Y
+    STORER R3, R2
+
+    MOVI R10, 0 # last seen tick
+
+    CALL draw_frame
+
+game_loop:
+    #60fps!
+    MOVI R5, IO_TICK
+    LOADB R6, R5
+    CMP R6, R10
+    JZ game_loop # wait
+    MOV R10, R6
+
+    MOVI R5, IO_KEYS
+    LOADB R6, R5 # R6 = key bitmask
+    MOVI R7, KEY_RIGHT
+    AND R6, R7 # zero if right not pressd
+    JZ game_loop  # poll
+
+    LOAD R1, PLAYER_X
+    ADDI R1, 1
+    STORE R1, PLAYER_X
+
+    CALL draw_frame
+    JMP game_loop
+
+draw_frame:
+    MOVI R0, 31
+    MOVI R1, 31
+    MOVI R2, 31
+    GPUWIPE R0
+
+    # player draw args
+    MOVI R0, sprite_data
+
+    LOAD R1, PLAYER_X
+
+    LOAD R2, PLAYER_Y
+
+    # DEB
+
+    CALL draw_sprite
+    CALL update_objs
+
+    BLIT
+
+    RET

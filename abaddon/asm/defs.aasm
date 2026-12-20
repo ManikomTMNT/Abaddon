@@ -1,0 +1,49 @@
+
+# calling convention
+# args in R0-R3, return value in R0
+# R4-R9 are scratch
+# R10-R14 saved
+# R15 reserved (why???)
+
+# 0x0000-0x7FFF code
+# 0x8000-0xBFFF game ram
+# 0xC000-0xDFFF system variables
+# 0xE000-0xFEFF stack, grows down from 0xFEFE, so, yknow...
+# 0xFF00-0xFFFF memory mapped io
+
+#define IO_TICK 0xFF01
+
+#define CODE_END 0x7FFF
+#define GAME_RAM 0x8000
+#define SYS_VARS 0xC000
+#define STACK_TOP 0xFEFE
+
+#define SCREEN_W 320
+#define SCREEN_H 240
+
+#  this is a bitmask!
+#define IO_KEYS     0xFF00
+
+#define KEY_UP      1
+#define KEY_DOWN    2
+#define KEY_LEFT    4
+#define KEY_RIGHT   8
+#define KEY_A       16
+#define KEY_B       32
+#define KEY_START   64
+#define KEY_SELECT  128
+
+# system vars (16 bit vals, so 2 bytes apart)
+#define illputsmthherelater 0xC000
+
+# game vars (also 16 bit vals)
+#define PLAYER_X 0x8000
+#define PLAYER_Y 0x8002
+
+#define OBJECT_COUNT 0x8010
+#define OBJECT_ARRAY 0x8020
+
+#define OBJECT_SIZE 16
+#define MAX_OBJECTS 64
+
+# object map: 1 byte active | 2 bytes x | 2 bytes y | 2 bytes sprite id | etc
