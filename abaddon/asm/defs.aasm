@@ -1,9 +1,7 @@
 
 # calling convention
-# args in R0-R3, return value in R0
-# R4-R9 are scratch
-# R10-R14 saved
-# R15 reserved (why???)
+# R0-R5 scratch regs / args
+# R6-R15 if in a func they must be pushed popped
 
 # 0x0000-0x7FFF code
 # 0x8000-0xBFFF game ram

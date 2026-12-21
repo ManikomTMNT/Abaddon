@@ -1,6 +1,5 @@
 JMP game_start
 
-#snatch lib/clearscreen.aasm
 #snatch lib/drawsprite.aasm
 #snatch sprite.aasm
 #snatch defs.aasm
@@ -46,3 +45,5 @@ draw_frame:
     BLIT
 
     RET
+
+HLT
