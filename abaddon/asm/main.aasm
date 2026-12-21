@@ -6,30 +6,42 @@ JMP game_start
 #snatch defs.aasm
 
 spawn_obj:
-    # r0 x r1 y r2 sr id
-    MOVI R3, OBJECT_ARRAY
+    PUSH R6
+    PUSH R7
+    PUSH R8
+    PUSH R9
+    # r0 x r1 y r2 sr id r3 type
+    MOVI R7, OBJECT_ARRAY
 
 spawn_obj_loop:
-    LOADB R4, R3 # active
-    MOVI R5, 0
-    CMP R4, R5
+    LOADB R8, R7 # active
+    MOVI R9, 0
+    CMP R8, R9
     JZ spawn_obj_create
 
-    ADDI R3, 16
+    ADDI R7, 16
     JMP spawn_obj_loop
 
 spawn_obj_create:
-    MOVI R4, 1
-    STOREB R3, R4 #active = 1
-    ADDI R3, 1
+    MOVI R8, 1
+    STOREB R7, R8 #active = 1
+    ADDI R7, 1
 
-    STORER R3, R0 # x
-    ADDI R3, 2
+    STORER R7, R0 # x
+    ADDI R7, 2
 
-    STORER R3, R1 # y
-    ADDI R3, 2
+    STORER R7, R1 # y
+    ADDI R7, 2
 
-    STORER R3, R2 # sprite id
+    STORER R7, R2 # sprite id
+    ADDI R7, 2
+
+    STORER R7, R3 # type
+
+    POP R9
+    POP R8
+    POP R7
+    POP R6
     RET
 
 update_objs:
@@ -47,7 +59,7 @@ update_objs_loop:
     JZ next_obj
 
     PUSH R6
-    PUSH R7
+    PUSH R7 # save base ptr
 
     ADDI R7, 1
     LOADR R1, R7 # x
@@ -55,9 +67,22 @@ update_objs_loop:
     LOADR R2, R7 # y
     ADDI R7, 2
     LOADR R0, R7 # sprite_data
+    ADDI R7, 2
+    LOADR R3, R7 #now r1 is type
 
+    PUSH R3
     CALL draw_sprite
+    POP R3
 
+    MOVI R0, ID_PLAYER
+    CMP R3, R0
+    JNZ obj_type_skip
+
+    POP R7
+    PUSH R7
+    CALL player_update
+
+obj_type_skip:
     POP R7
     POP R6
 
@@ -69,11 +94,45 @@ next_obj:
 done_update_objs:
     RET
 
+player_update:
+    MOVI R1, IO_KEYS
+    LOADB R4, R1 # R4 = full key bitmask
+
+    # horiz
+    MOV R5, R7
+    ADDI R5, 1 # R5 ptr to x
+    LOADR R0, R5 # R0 current x
+
+    MOV R2, R4
+    MOVI R3, KEY_RIGHT
+    AND R2, R3
+    JZ check_left
+    ADDI R0, 2  # movement
+
+check_left:
+    MOV R2, R4
+    MOVI R3, KEY_LEFT
+    AND R2, R3
+    JZ save_x
+    SUBI R0, 2
+
+save_x:
+    STORER R5, R0
+
+    RET
+
 game_start:
     DEB
     MOVI R0, 10
     MOVI R1, 10
     MOVI R2, sprite_data
+    MOVI R3, 0
+    CALL spawn_obj
+
+    MOVI R0, 130
+    MOVI R1, 110
+    MOVI R2, sprite_data
+    MOVI R3, 1
     CALL spawn_obj
 
     MOVI R10, 0 # last seen tick
@@ -87,12 +146,6 @@ game_loop:
     CMP R6, R10
     JZ game_loop # wait
     MOV R10, R6
-
-    # MOVI R5, IO_KEYS
-    # LOADB R6, R5 # R6 = key bitmask
-    # MOVI R7, KEY_RIGHT
-    # AND R6, R7 # zero if right not pressd
-    # JZ game_loop  # poll
 
     CALL draw_frame
     JMP game_loop

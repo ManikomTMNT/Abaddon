@@ -392,10 +392,14 @@ const INPUT_ADDR: usize = 0xFF00;
 const IO_TICK: usize = 0xFF01;
 
 const BUTTONS: [(Key, u8); 8] = [
-    (Key::Up, 1 << 0),
-    (Key::Down, 1 << 1),
-    (Key::Left, 1 << 2),
-    (Key::Right, 1 << 3),
+    // (Key::Up, 1 << 0),
+    // (Key::Down, 1 << 1),
+    // (Key::Left, 1 << 2),
+    // (Key::Right, 1 << 3),
+    (Key::I, 1 << 0),
+    (Key::K, 1 << 1),
+    (Key::J, 1 << 2),
+    (Key::L, 1 << 3),
     (Key::Z, 1 << 4),
     (Key::X, 1 << 5),
     (Key::Enter, 1 << 6),

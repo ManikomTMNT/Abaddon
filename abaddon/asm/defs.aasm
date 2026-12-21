@@ -46,4 +46,7 @@
 #define OBJECT_SIZE 16
 #define MAX_OBJECTS 64
 
-# object map: 1 byte active | 2 bytes x | 2 bytes y | 2 bytes sprite id | etc
+# object map: 1 byte active | 2 bytes x | 2 bytes y | 2 bytes sprite id | 1 byte type | etc
+# total: 1+2+2+2+1 = 8 (for now)
+
+#define ID_PLAYER 1
