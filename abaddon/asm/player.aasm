@@ -1,0 +1,47 @@
+#snatch defs.aasm
+
+player_update:
+    MOVI R1, IO_KEYS
+    LOADB R4, R1 # R4 = full key bitmask
+
+    # horiz
+    MOV R5, R7
+    ADDI R5, 1 # R5 ptr to x
+    LOADR R0, R5 # R0 current x
+
+    MOV R2, R4
+    MOVI R3, KEY_RIGHT
+    AND R2, R3
+    JZ player_check_left
+    ADDI R0, 2  # movement
+
+player_check_left:
+    MOV R2, R4
+    MOVI R3, KEY_LEFT
+    AND R2, R3
+    JZ player_check_up
+    SUBI R0, 2
+
+player_check_up:
+    ADDI R5, 2 # skip x & go to y!
+    LOADR R1, R5 # R1 current y
+
+    MOV R2, R4
+    MOVI R3, KEY_UP
+    AND R2, R3
+    JZ player_check_down
+    SUBI R1, 2
+
+player_check_down:
+    MOV R2, R4
+    MOVI R3, KEY_DOWN
+    AND R2, R3
+    JZ player_save_coords
+    ADDI R1, 2
+
+player_save_coords:
+    SUBI R5, 2 # go back to x
+    STORER R5, R0
+    ADDI R5, 2 # to Y
+    STORER R5, R1
+    RET
