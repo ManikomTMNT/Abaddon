@@ -35,8 +35,8 @@
 #define illputsmthherelater 0xC000
 
 # game vars (also 16 bit vals)
-#define smth 0x8000
-#define smth2 0x8002
+#define PLAYER_BULLCOOLDOWN 0x8000
+#define smth2 0x8001
 
 #define OBJECT_COUNT 0x8010
 #define OBJECT_ARRAY 0x8020

@@ -36,8 +36,62 @@ player_check_down:
     MOV R2, R4
     MOVI R3, KEY_DOWN
     AND R2, R3
-    JZ player_save_coords
+    JZ player_check_shoot
     ADDI R1, 2
+
+player_check_shoot:
+    MOV R2, R4
+    MOVI R3, KEY_A
+    AND R2, R3
+    JZ player_save_coords
+    PUSH R0
+    PUSH R1
+    PUSH R2
+
+    MOVI R2, PLAYER_BULLCOOLDOWN
+    LOADB R0, R2
+    MOVI R1, 0
+    CMP R0, R1
+    JZ shoot_check_key
+    SUBI R0, 1
+    STOREB R2, R0
+    JMP shoot_pop_and_skip
+
+shoot_check_key:
+    MOV R2, R4
+    MOVI R3, KEY_A
+    AND R2, R3
+    JZ shoot_pop_and_skip
+
+    MOVI R2, PLAYER_BULLCOOLDOWN
+    MOVI R0, 4 # cooldown frames after firing
+    STOREB R2, R0
+
+    POP R2
+    POP R1
+    POP R0
+
+    PUSH R1
+    PUSH R2
+    PUSH R3
+    # MOVI R0, 60
+
+    # here, r0 is x so its okay
+    # and r5 still points to y
+    STORER R5, R1
+    MOVI R2, 0
+    MOVI R3, -8
+    CALL spawn_bull
+
+    POP R3
+    POP R2
+    POP R1
+    JMP player_save_coords
+
+shoot_pop_and_skip:
+    POP R2
+    POP R1
+    POP R0
 
 player_save_coords:
     SUBI R5, 2 # go back to x

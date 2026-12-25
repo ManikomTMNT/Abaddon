@@ -21,24 +21,6 @@ game_start:
     MOVI R3, 1
     CALL spawn_obj
 
-    MOVI R0, 60
-    MOVI R1, 20
-    MOVI R2, 0
-    MOVI R3, 1
-    CALL spawn_bull
-
-    MOVI R0, 80
-    MOVI R1, 20
-    MOVI R2, 1
-    MOVI R3, 1
-    CALL spawn_bull
-
-    MOVI R0, 40
-    MOVI R1, 20
-    MOVI R2, -1
-    MOVI R3, 1
-    CALL spawn_bull
-
     MOVI R10, 0 # last seen tick
 
     CALL draw_frame
