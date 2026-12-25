@@ -5,3 +5,18 @@ edition = "2024"
 
 [dependencies]
 minifb = "0.29.1"
+
+[package.metadata.appimage]
+assets = ["asm"]
+auto_link = true
+auto_link_exclude_list = [
+    "libc.so*",
+    "libdl.so*",
+    "libpthread.so*",
+    "libm.so*",
+    "libX11.so*",
+    "libXcursor.so*",
+    "libxcb.so*",
+    "libwayland-client.so*",
+    "libxkbcommon.so*",
+]

@@ -2,6 +2,8 @@ use minifb::{Key, Scale, Window, WindowOptions};
 use std::fs;
 use std::io;
 
+use std::path::PathBuf;
+
 const W: usize = 320;
 const H: usize = 240;
 
@@ -19,6 +21,8 @@ struct CPU {
     fb_back: Box<[u8]>,
     halted: bool,
     lut: [u8; 32],
+    load: u32,
+    frames_since_blit: u32,
 }
 
 impl CPU {
@@ -37,6 +41,8 @@ impl CPU {
             fb: vec![0; 320 * 240 * 3].into_boxed_slice(),
             fb_back: vec![0; 320 * 240 * 3].into_boxed_slice(),
             halted: false,
+            load: 0, 
+            frames_since_blit: 0,
             lut,
         }
     }
@@ -49,7 +55,8 @@ impl CPU {
         // runs 1 cycle for now
         let numero: usize = n.unwrap_or(1);
 
-        for _ in 0..numero {
+        for i in 0..numero {
+
             // pc OVERFLOW!!!
             if self.pc >= u16::MAX {
                 self.halted = true;
@@ -262,8 +269,12 @@ impl CPU {
                         chunk.copy_from_slice(&px);
                     }
                 }
-
-                0x20 => self.fb_back.copy_from_slice(&self.fb), // BLIT
+                                
+                0x20 => { // BLIT
+                    self.fb_back.copy_from_slice(&self.fb);
+                    self.load = self.frames_since_blit.saturating_sub(1) * CYCLES_PER_FRAME + i as u32;
+                    self.frames_since_blit = 0;
+                }
 
                 0x21 => {
                     // MUL
@@ -425,7 +436,12 @@ fn update_input(cpu: &mut CPU, window: &Window) {
 
 fn main() {
     let mut cpu: CPU = CPU::new();
-    let _ = cpu.load_abin("asm/main.abin", 0x0);
+
+    // cuz of appimg
+    let base_dir = std::env::var("APPDIR").map(PathBuf::from).unwrap_or_else(|_| PathBuf::from("."));
+    let abin_path = base_dir.join("asm/main.abin");
+
+    let _ = cpu.load_abin(abin_path.to_str().unwrap(), 0x0);
 
     let mut tick: u8 = 0;
 
@@ -443,10 +459,14 @@ fn main() {
     window.set_target_fps(60);
 
     let mut buffer = vec![0; W * H];
-    while window.is_open() {
+        while window.is_open() {
+        window.set_title(&format!("Abaddon | cpu {}%", cpu.load as u64 * 100 / CYCLES_PER_FRAME as u64));
+
         update_input(&mut cpu, &window);
         tick = tick.wrapping_add(1);
         cpu.memory[IO_TICK] = tick;
+
+        cpu.frames_since_blit += 1;
         cpu.run(Some(CYCLES_PER_FRAME as usize));
 
         // draw
