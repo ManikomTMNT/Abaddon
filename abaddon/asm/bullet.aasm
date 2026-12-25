@@ -1,0 +1,99 @@
+#snatch defs.aasm
+#snatch player.aasm
+
+spawn_bull:
+    PUSH R6
+    PUSH R7
+    PUSH R8
+    PUSH R9
+
+    MOVI R6, BULL_PTR
+    LOADB R7, R6 # idx = bull ptr 0 to 255
+
+    MOV R9, R7            # offset = idx
+    MOVI R8, BULL_SIZE
+    MUL R9, R8            # offset *= 16 (lazy cheap multiplicatio)
+    MOVI R8, BULL_ARRAY
+    ADD R9, R8 # slot ptr = BULL_ARRAY + offset
+
+    MOVI R8, 1
+    STOREB R9, R8  # active = 1
+    ADDI R9, 1
+    STORER R9, R0 # x
+    ADDI R9, 2
+    STORER R9, R1 # y
+    ADDI R9, 2
+    STORER R9, R2  # vx
+    ADDI R9, 2
+    STORER R9, R3 # vy
+
+    ADDI R7, 1
+    MOVI R8, 256 # WRAP!
+    CMP R7, R8
+    JNZ spawn_bull_save_ptr
+    MOVI R7, 0
+
+spawn_bull_save_ptr:
+    STOREB R6, R7 # save next idx
+
+    POP R9
+    POP R8
+    POP R7
+    POP R6
+    RET
+
+update_bulls:
+    MOVI R6, 0 # idx = 0
+    MOVI R7, BULL_ARRAY
+    MOVI R8, 256  # max bulls
+
+update_bulls_loop:
+    CMP R6, R8
+    JZ done_update_bulls
+
+    LOADB R3, R7 # active
+    MOVI R0, 0
+    CMP R3, R0
+    JZ next_bull
+
+    PUSH R6
+    PUSH R7
+
+    MOV R9, R7
+    ADDI R9, 1
+    LOADR R0, R9 # x
+    ADDI R9, 2
+    LOADR R1, R9 # y
+    ADDI R9, 2
+    LOADR R2, R9 # vx
+    ADDI R9, 2
+    LOADR R3, R9 # vy
+
+    ADD R0, R2 # x += vx
+    ADD R1, R3  # y += vy
+
+    MOV R9, R7
+    ADDI R9, 1
+    STORER R9, R0 # store x
+    ADDI R9, 2
+    STORER R9, R1  # store y
+
+    PUSH R2  # preserve vx
+    PUSH R3  # preserve vy
+    MOV R2, R1 # R2 = y
+    MOV R1, R0 # R1 = x
+    MOVI R0, sprite_data  # R0 = sprite ptrr thing
+    CALL draw_sprite
+    POP R3
+    POP R2
+    
+    POP R7
+    POP R6
+
+next_bull:
+    ADDI R6, 1
+    ADDI R7, BULL_SIZE
+    JMP update_bulls_loop
+
+done_update_bulls:
+    RET

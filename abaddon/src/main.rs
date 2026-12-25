@@ -5,7 +5,7 @@ use std::io;
 const W: usize = 320;
 const H: usize = 240;
 
-const CPU_HZ: u32 = 8_000_000;
+const CPU_HZ: u32 = 12_000_000;
 
 const CYCLES_PER_FRAME: u32 = CPU_HZ / 60;
 
@@ -264,6 +264,13 @@ impl CPU {
                 }
 
                 0x20 => self.fb_back.copy_from_slice(&self.fb), // BLIT
+
+                0x21 => {
+                    // MUL
+                    let v = self.regs[a].wrapping_mul(self.regs[b]);
+                    self.regs[a] = v;
+                    self.set_flags(v);
+                }
 
                 0xFF => {
                     // HLT

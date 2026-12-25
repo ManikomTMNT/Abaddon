@@ -5,6 +5,7 @@ JMP game_start
 #snatch defs.aasm
 #snatch object.aasm
 #snatch player.aasm
+#snatch bullet.aasm
 
 game_start:
     DEB
@@ -19,6 +20,24 @@ game_start:
     MOVI R2, sprite_data
     MOVI R3, 1
     CALL spawn_obj
+
+    MOVI R0, 60
+    MOVI R1, 20
+    MOVI R2, 0
+    MOVI R3, 1
+    CALL spawn_bull
+
+    MOVI R0, 80
+    MOVI R1, 20
+    MOVI R2, 1
+    MOVI R3, 1
+    CALL spawn_bull
+
+    MOVI R0, 40
+    MOVI R1, 20
+    MOVI R2, -1
+    MOVI R3, 1
+    CALL spawn_bull
 
     MOVI R10, 0 # last seen tick
 
@@ -41,6 +60,7 @@ draw_frame:
     MOVI R2, 31
     GPUWIPE R0
     CALL update_objs
+    CALL update_bulls
 
     BLIT
 

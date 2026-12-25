@@ -38,6 +38,7 @@ OPCODES = {
     "SPLIT16": 0x1F,
     "HLT":    0xFF,
     "BLIT":    0x20,
+    "MUL":    0x21,
     ".WORD":    0x2763,
     ".ASCII": 0x2764,
 
@@ -257,9 +258,10 @@ def assemble(filename):
                 if value is None:
                     value = parse_number(args[1], defines)
 
-                if not 0 <= value <= 0xFFFF:
-                    raise ValueError("Immediate must be 0-65535")
+                if not -0x8000 <= value <= 0xFFFF:
+                    raise ValueError("Immediate must be -32768..65535")
 
+                value &= 0xFFFF
                 rb = (value >> 8) & 0xFF
                 imm = value & 0xFF
 
@@ -278,7 +280,7 @@ def assemble(filename):
                 rb = (value >> 8) & 0xFF
                 imm = value & 0xFF
 
-            elif mnemonic in ("MOV", "ADD", "SUB", "CMP",
+            elif mnemonic in ("MOV", "ADD", "SUB", "CMP", "MUL",
                               "AND", "OR", "XOR", "LOADR", "STORER", "LOADB", "STOREB", "SPLIT16"):
                 if len(args) != 2:
                     raise ValueError("Expected two registers")
