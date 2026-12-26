@@ -80,14 +80,29 @@ update_bulls_loop:
 
     PUSH R2  # preserve vx
     PUSH R3  # preserve vy
+
+    # BOUND CKECKS
+    MOVI R3, 0
+    CMP R1, R3 #cmp y to 0
+    JL bull_DEATH
+
+    MOVI R3, 240
+    CMP R1, R3 #cmp y to 240
+    JG bull_DEATH
+
+    MOVI R3, 0
+    CMP R0, R3 #cmp x to 0
+    JL bull_DEATH
+
+    MOVI R3, 320
+    CMP R0, R3 #cmp x to 320
+    JG bull_DEATH
+
     MOV R2, R1 # R2 = y
     MOV R1, R0 # R1 = x
     MOVI R0, sprite_data  # R0 = sprite ptrr thing
     CALL draw_sprite
 
-    # BOUND CKECKS
-    # MOVI R3, 0
-    # CMP 
 
     POP R3
     POP R2
@@ -104,4 +119,12 @@ done_update_bulls:
     RET
 
 bull_DEATH:
-    RETs
+    MOVI R0, 0
+    STOREB R7, R0  # active = 0
+
+    POP R3 # restore vy
+    POP R2 # restore vx
+    POP R7 # restore bull pointer
+    POP R6 # restore index
+
+    JMP next_bull
