@@ -39,10 +39,10 @@ OPCODES = {
     "HLT":    0xFF,
     "BLIT":    0x20,
     "MUL":    0x21,
+    "JG":    0x22,
+    "JL":    0x23,
     ".WORD":    0x2763,
     ".ASCII": 0x2764,
-
-
 }
 
 
@@ -265,7 +265,7 @@ def assemble(filename):
                 rb = (value >> 8) & 0xFF
                 imm = value & 0xFF
 
-            elif mnemonic in ("JMP", "JNZ", "JZ", "CALL"):
+            elif mnemonic in ("JMP", "JNZ", "JZ", "JG", "JL", "CALL"):
                 if len(args) != 1:
                     raise ValueError("Expected address or label")
 

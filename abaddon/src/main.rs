@@ -283,6 +283,20 @@ impl CPU {
                     self.set_flags(v);
                 }
 
+                0x22 => {
+                    // JG
+                    if self.flags == 0 {
+                        self.pc = imm16;
+                    }
+                }
+
+                0x23 => {
+                    // JL
+                    if self.flags & 2 != 0 {
+                        self.pc = imm16;
+                    }
+                }
+
                 0xFF => {
                     // HLT
                     self.halted = true;

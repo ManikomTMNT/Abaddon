@@ -84,6 +84,11 @@ update_bulls_loop:
     MOV R1, R0 # R1 = x
     MOVI R0, sprite_data  # R0 = sprite ptrr thing
     CALL draw_sprite
+
+    # BOUND CKECKS
+    # MOVI R3, 0
+    # CMP 
+
     POP R3
     POP R2
     
@@ -97,3 +102,6 @@ next_bull:
 
 done_update_bulls:
     RET
+
+bull_DEATH:
+    RETs
