@@ -47,6 +47,14 @@ class Note:
         self.accidental = accidental
         self.rest = rest
 
+def get_actual_semitone(note):
+    if note.accidental == "sha":
+        return min(127, note.semitones + 1)
+    elif note.accidental == "fla":
+        return max(0, note.semitones - 1)
+
+    return note.semitones
+
 notes = [
     # Twinkle Twinkle Little Star
     Note(60, 1/4, None, False),  # C4
@@ -73,6 +81,11 @@ def get_clef(semitone):
         return bass_tex, -7
     else:
         return subbass_tex, -10
+
+SCROLL = -240;
+
+def N():
+    return Note(select_semitone, select_duration, select_accidental, False)
 
 def master_render() -> pygame.Surface:
     surfo = pygame.Surface((WIDTH, HEIGHT), pygame.SRCALPHA);
@@ -117,12 +130,16 @@ def master_render() -> pygame.Surface:
     for note in notes:
         s = note_tex_lut[note.duration];
 
-        semitonio = get_semitonio(note.semitones)
+        semitonio = get_semitonio(get_actual_semitone(note))
         clefo = get_clefo(clef)
         
         y_will_be = get_stf(semitonio, clefo)
 
-        x_will_be = cur_note_x
+        x_will_be = cur_note_x + SCROLL
+
+        if (x_will_be > WIDTH):
+            break;
+        
         surfo.blit(s, (x_will_be - (N_WIDTH/2), y_will_be - (N_HEIGHT/2)));
 
         if note.accidental == "sha":
@@ -137,8 +154,10 @@ def master_render() -> pygame.Surface:
 
         cur_note_x += note_space;
 
-    cursor_x = note_space * current_cursor_pos + c
-    cursor_y = get_stf(get_semitonio(select_semitone), get_clefo(select_clef))
+    
+    cursor_x = note_space * current_cursor_pos + c + SCROLL
+    # TODO: make thi use actual semitoe
+    cursor_y = get_stf(get_semitonio(get_actual_semitone(N())), get_clefo(select_clef))
 
     pygame.draw.line(surfo, (255, 255, 0), (cursor_x, staff_line_lut[0]), (cursor_x, staff_line_lut[5]), 8)
     pygame.draw.circle(surfo, (255, 255, 0), (cursor_x, cursor_y), 10)
@@ -148,6 +167,7 @@ def master_render() -> pygame.Surface:
 select_semitone = 60
 select_clef = 0
 select_duration = 1/4;
+select_accidental = None;
 
 font = pygame.font.Font(None, 24)
 
@@ -195,17 +215,27 @@ while running:
 
             # master note enter
             if event.key == pygame.K_SPACE and (event.mod & pygame.KMOD_SHIFT):
-                notes.insert(current_cursor_pos, Note(select_semitone, select_duration, None, False))
+                notes.insert(current_cursor_pos, N())
             elif event.key == pygame.K_SPACE:
                 if current_cursor_pos >= 0 and current_cursor_pos < len(notes):
-                    notes[current_cursor_pos] = Note(select_semitone, select_duration, None, False)
+                    notes[current_cursor_pos] = N()
                 else:
-                    notes.insert(current_cursor_pos, Note(select_semitone, select_duration, None, False))
+                    notes.insert(current_cursor_pos, N())
 
             # delete
             elif event.key == pygame.K_q:
                 if current_cursor_pos >= 0 and current_cursor_pos < len(notes):
                     notes.pop(current_cursor_pos)
+
+
+            if event.key == pygame.K_s:
+                select_accidental = "sha"
+
+            elif event.key == pygame.K_f:
+                select_accidental = "fla"
+
+            elif event.key == pygame.K_n:
+                select_accidental = None
 
 
     screen.fill((215, 215, 215))
@@ -215,7 +245,11 @@ while running:
     pygame.draw.rect(screen, (160, 160, 160), (0, HEIGHT-64, WIDTH, 64)) #status baar
 
     yian = HEIGHT-48
-    text1 = font.render("Semitones: " + str(select_semitone) + f" ({semitone_to_note(select_semitone)})", True, (255, 255, 255));
+    text1 = font.render(
+        "Semitones: " + str(get_actual_semitone(N())) +
+        f" ({semitone_to_note(get_actual_semitone(N()))})",
+        True, (255, 255, 255)
+    )
     screen.blit(text1, (24, yian))
 
     text1 = font.render("Duration: " + str(select_duration), True, (255, 255, 255));
