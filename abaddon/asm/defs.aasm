@@ -55,3 +55,4 @@
 # max bulls has to be 255
 
 #define ID_PLAYER 1
+#define ID_ENEMY1 2

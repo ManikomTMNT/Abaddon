@@ -75,6 +75,7 @@ def export_words_aasm(path="sprite.aasm", label="sprite_data"):
         lines.append(f"    # idx {i}")
         lines.append(f"    .WORD 0x{r:04X}, 0x{g:04X}")
         lines.append(f"    .WORD 0x{b:04X}, 0x0000")
+        lines.append("    .WORD 0xFFFF, 0xFFFF")
 
     lines.append(f"{label}_pixels:")
     for i in range(0, len(indices), 2):

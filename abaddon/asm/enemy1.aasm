@@ -1,0 +1,25 @@
+#snatch defs.aasm
+
+enemy1_update:
+    MOV R5, R7
+    ADDI R5, 1
+    LOADR R0, R5        # x
+    ADDI R0, 2
+    STORER R5, R0       # save x
+    ADDI R5, 2
+    LOADR R1, R5        # y
+
+    MOV R5, R7
+    ADDI R5, 9          # this enemy's timer (spare byte in its slot)
+    LOADB R2, R5
+    ADDI R2, 1
+    STOREB R5, R2
+    MOVI R3, 31
+    AND R2, R3
+    JNZ enemy1_done     # only fire when timer is a multiple of 32
+
+    MOVI R2, 0          # vx
+    MOVI R3, 3          # vy
+    CALL spawn_bull     # R0, R1 are already x, y
+enemy1_done:
+    RET

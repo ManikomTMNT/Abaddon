@@ -8,17 +8,17 @@ JMP game_start
 #snatch bullet.aasm
 
 game_start:
-    DEB
-    MOVI R0, 10
-    MOVI R1, 10
+    # DEB
+    MOVI R0, 40
+    MOVI R1, 40
     MOVI R2, sprite_data
-    MOVI R3, 0
+    MOVI R3, ID_ENEMY1
     CALL spawn_obj
 
     MOVI R0, 130
     MOVI R1, 110
     MOVI R2, sprite_data
-    MOVI R3, 1
+    MOVI R3, ID_PLAYER
     CALL spawn_obj
 
     MOVI R10, 0 # last seen tick

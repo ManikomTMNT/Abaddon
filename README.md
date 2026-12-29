@@ -23,6 +23,10 @@ NOTE: Controls are IJKL not arrow keys (for now)
 **the project itself**: go here https://github.com/ManikomTMNT/Abaddon/releases and download the (linux) zip which has an appimage; or you can go to /abaddon and run "cargo run --release"
 
 **the sprite editor**: Its in src/spriteedit.py. pygame & pygame-widgets needed.
+
+**requirements**:
+Sprite editor: pygame
+Python img converter: pillow
 \
 \
 (made without ai)

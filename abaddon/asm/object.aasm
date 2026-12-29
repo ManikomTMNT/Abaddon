@@ -1,5 +1,6 @@
 #snatch defs.aasm
 #snatch player.aasm
+#snatch enemy1.aasm
 
 spawn_obj:
     PUSH R6
@@ -72,11 +73,21 @@ update_objs_loop:
 
     MOVI R0, ID_PLAYER
     CMP R3, R0
-    JNZ obj_type_skip
+    JNZ obj_check_enemy
 
     POP R7
     PUSH R7
     CALL player_update
+    JMP obj_type_skip
+
+obj_check_enemy:
+    MOVI R0, ID_ENEMY1
+    CMP R3, R0
+    JNZ obj_type_skip
+
+    POP R7
+    PUSH R7
+    CALL enemy1_update
 
 obj_type_skip:
     POP R7
