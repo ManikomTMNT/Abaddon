@@ -1,0 +1,9 @@
+
+MOVI R0, 5
+MOVI R1, 10
+
+CMP R1, R0
+JZ awesome
+
+awesome:
+MOVI R7, 9
