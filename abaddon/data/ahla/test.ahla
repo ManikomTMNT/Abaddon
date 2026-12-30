@@ -1,0 +1,10 @@
+R0 = 5
+R1 = 10
+
+R1 = R0 => awesome |=> awesome
+
+label awesome
+R7 = 9
+endlabel
+
+[R4] = R3

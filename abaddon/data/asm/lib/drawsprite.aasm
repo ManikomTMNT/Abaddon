@@ -1,0 +1,119 @@
+
+# R0 spr data ptr
+# R1 whats in it
+# R2 crap
+# R3 width
+# R4 height
+# R5 pallete len
+# R6 counter
+# R7 current Y
+# R8 current X
+
+draw_sprite:
+    PUSH R6
+    PUSH R7
+    PUSH R8
+    PUSH R9
+    PUSH R10
+    PUSH R11
+    PUSH R12
+    PUSH R13
+    PUSH R14
+    PUSH R15
+
+    MOV R9, R1
+    MOV R10, R2
+    # cuz r1 & r2 get clobered
+
+    # R0 spr data
+    # R9 x
+    # R10 y
+
+    MOVI R6, 0
+
+sprite_header_load_loop:
+    LOADR R3, R0 # width
+    ADD R3, R9
+    ADDI R0, 2
+    LOADR R4, R0 # height
+    ADD R4, R10
+    ADDI R0, 2
+    LOADR R2, R0 # palette len
+    ADDI R0, 4 # skip len + padding
+    MOV R5, R0 # R5 = palette start
+    SHL R2
+    SHL R2
+    SHL R2 # len * 8
+    ADD R0, R2 # R0 = the FFFF FFFF 
+
+    # JNZ sprite_scan # qui on first 0xFFFF
+
+sprite_draw_loop_s:
+    MOV R7, R10
+    MOV R8, R9
+    ADDI R0, 2 # skip the next fff
+
+sprite_draw_loop:
+    LOADR R1, R0
+
+    # MOVI R2, 0xFFFF
+    # CMP R1, R2
+    # JZ sprite_load_fin
+
+    sprite_draw_loop_y:
+        # DEB
+        sprite_draw_loop_x:
+
+            ADDI R0, 2
+            LOADR R1, R0
+            MOVI R2, 0
+            CMP R2, R1 # check if transparet
+
+            JZ sprite_skip_pixel
+
+            CMP R1, R6
+            JZ sprite_plot # R13 to 15 already hold this color
+            MOV R6, R1
+            MOV R2, R1
+            SHL R2
+            SHL R2
+            SHL R2
+            ADD R2, R5 # this entry's address
+            LOADR R13, R2 # r
+            ADDI R2, 2
+            LOADR R14, R2 # g
+            ADDI R2, 2
+            LOADR R15, R2 # b
+        sprite_plot:
+            MOV R11, R8
+            MOV R12, R7
+            GPUW R11
+
+            sprite_skip_pixel:
+            ADDI R8, 1
+            CMP R8, R3
+            JZ done_sprite_draw_x
+            JMP sprite_draw_loop_x
+
+        done_sprite_draw_x:
+            MOV R8, R9 #move to x instead of 0!
+            ADDI R7, 1
+
+            CMP R7, R4
+            JZ sprite_load_fin
+            JMP sprite_draw_loop_y
+
+    JMP sprite_draw_loop
+
+sprite_load_fin:
+    POP R15
+    POP R14
+    POP R13
+    POP R12
+    POP R11
+    POP R10
+    POP R9
+    POP R8
+    POP R7
+    POP R6
+    RET

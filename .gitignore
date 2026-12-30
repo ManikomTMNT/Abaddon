@@ -14,7 +14,7 @@ dist/
 downloads/
 eggs/
 .eggs/
-lib/
+libs/
 lib64/
 parts/
 sdist/
@@ -212,3 +212,5 @@ rustc-ice-*.txt
 #.idea/
 
 dump/
+
+abaddon/data/asm/ahla/
