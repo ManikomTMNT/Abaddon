@@ -1,4 +1,4 @@
-import pygame
+import pygame, fluidsynth
 
 pygame.init()
 
@@ -28,12 +28,12 @@ note_tex_lut = {
     2: pygame.transform.scale(pygame.image.load("2whole.png").convert_alpha(), (128, 128)),
     4: pygame.transform.scale(pygame.image.load("4whole.png").convert_alpha(), (128, 128)),
 }
-sharp_tex = pygame.transform.scale(pygame.image.load("sharp.png").convert_alpha(), (128, 128))
-flat_tex = pygame.transform.scale(pygame.image.load("flat.png").convert_alpha(), (128, 128))
-alto_tex = pygame.transform.scale(pygame.image.load("alto.png").convert_alpha(), (128, 128))
-baritone_tex = pygame.transform.scale(pygame.image.load("baritone.png").convert_alpha(), (128, 128))
-bass_tex = pygame.transform.scale(pygame.image.load("bass.png").convert_alpha(), (128, 128))
-subbass_tex = pygame.transform.scale(pygame.image.load("subbass.png").convert_alpha(), (128, 128))
+sharp_tex = pygame.transform.scale(pygame.image.load("sharp.png").convert_alpha(), (160, 160))
+flat_tex = pygame.transform.scale(pygame.image.load("flat.png").convert_alpha(), (160, 160))
+
+alto_tex = pygame.transform.scale(pygame.image.load("alto.png").convert_alpha(), (160, 160))
+bass_tex = pygame.transform.scale(pygame.image.load("bass.png").convert_alpha(), (160, 160))
+treble_tex = pygame.transform.scale(pygame.image.load("treble.png").convert_alpha(), (160, 160))
 
 class Note:
     # semitones = 0 # max is 128! 60 is C4 (middle C)
@@ -55,15 +55,24 @@ def get_actual_semitone(note):
 
     return note.semitones
 
+
+CLEFS = [
+    {"name": "Ultrasound Clef",  "offset":  9, "offsetimg":  3, "tex": treble_tex},
+    {"name": "French Violin Clef",  "offset":  7, "offsetimg":  1, "tex": treble_tex},
+    {"name": "Treble Clef",       "offset":  5, "offsetimg":  -1, "tex": treble_tex},
+    {"name": "Soprano Clef",       "offset":  3, "offsetimg":  3, "tex": alto_tex},
+    {"name": "Mezzo-Soprano Clef", "offset":  1, "offsetimg":  1, "tex": alto_tex},
+    {"name": "Alto Clef",          "offset":  -1, "offsetimg":  -1, "tex": alto_tex},
+    {"name": "Tenor Clef",         "offset": -3, "offsetimg":  -3, "tex": alto_tex},
+    {"name": "Baritone Clef",      "offset": -5, "offsetimg":  1, "tex": bass_tex},
+    {"name": "Bass Clef",      "offset": -7, "offsetimg":  -1, "tex": bass_tex},
+    {"name": "Subbass Clef",      "offset": -9, "offsetimg":  -3, "tex": bass_tex},
+    {"name": "Contrabass Clef",      "offset": -11, "offsetimg":  -5, "tex": bass_tex},
+]
+
 notes = [
-    # Twinkle Twinkle Little Star
     Note(60, 1/4, None, False),  # C4
     Note(58, 1/4, None, False),  # C4
-    Note(67, 1/2, None, False),  # G4
-    Note(65, 1/4, "sha", False),  # G4
-    Note(56, 1/4, None, False),  # A4
-    Note(69, 1/2, None, False),  # A4
-    Note(67, 1/2, "fla", False),  # G4
 ]
 N_WIDTH = 128;
 N_HEIGHT = 128;
@@ -72,17 +81,39 @@ siggy = 4;
 
 current_cursor_pos = 0;
 
-def get_clef(semitone):
-    if semitone <= 3:
-        return alto_tex, 0
-    elif semitone <= 6:
-        return baritone_tex, -4
-    elif semitone <= 9:
-        return bass_tex, -7
-    else:
-        return subbass_tex, -10
+SCROLL = 0;
 
-SCROLL = -240;
+fs = fluidsynth.Synth()
+fs.start()
+
+NOTE_OFF_EVENT = pygame.USEREVENT + 1
+
+fluidsf = fs.sfload("defaultsf.sf2")
+fs.program_select(0, fluidsf, 0, 0) #puiano
+
+def preview_note(note: Note, bpm: int = 120):
+    global last_preview_pitch
+    
+    # stop a prv note
+    if last_preview_pitch is not None:
+        fs.noteoff(0, last_preview_pitch)
+        last_preview_pitch = None
+
+    if note.rest:
+        return
+
+    pitch = get_actual_semitone(note)
+    fs.noteon(0, pitch, 100)
+    last_preview_pitch = pitch
+
+    # note dur!
+    whole_note_ms = (60 / bpm) * 4 * 1000
+    duration_ms = int(note.duration * whole_note_ms)
+    
+    # do note off someday
+    pygame.time.set_timer(NOTE_OFF_EVENT, duration_ms, loops=1)
+
+last_preview_pitch = None
 
 def N():
     return Note(select_semitone, select_duration, select_accidental, False)
@@ -100,30 +131,31 @@ def master_render() -> pygame.Surface:
 
     staff_line_lut = []
 
-    note_space = 64;
+    note_space = 96;
 
-    for i in range(6):
+    for i in range(7):
         y = staff_top_y + (i * staff_line_spacing)
         pygame.draw.line(surfo, (0, 0, 0), (staff_start_x, y) , (staff_end_x, y), 2);
         staff_line_lut.append(y)
 
-    clef = select_clef # highest clef is +15 semitones but lowestis -15
+
+    current_clef = CLEFS[select_clef_idx]
+    clef = current_clef["offset"]
+    clef_tex = current_clef["tex"]
 
     accidento = 36
 
     get_semitonio = lambda smt: (smt - 60) * (staff_line_spacing * 0.5)
     get_clefo = lambda clef: clef * (staff_line_spacing * 0.5)
-    get_stf = lambda semitonio, clefo: staff_line_lut[2] - semitonio + clefo + (staff_line_spacing / 2)
-
-    clef_tex, clef_offset = get_clef(select_clef)
+    get_stf = lambda semitonio, clefo: staff_line_lut[3] - semitonio + clefo + (staff_line_spacing / 2)
 
     clef_y = (
-        staff_line_lut[2]
+        staff_line_lut[3]
         + (staff_line_spacing / 2)
-        - 64
-        + get_clefo(clef)
-        + (staff_line_spacing / 2 * clef_offset)
+        - (160/2)
+        + get_clefo(current_clef["offsetimg"])
     )
+
 
     surfo.blit(clef_tex, (staff_start_x, clef_y))
 
@@ -149,7 +181,7 @@ def master_render() -> pygame.Surface:
             surfo.blit(flat_tex, (x_will_be - (N_WIDTH/2) + accidento, y_will_be - (N_HEIGHT/2)));
             # cur_note_x += 16;
 
-        if y_will_be > staff_line_lut[5] or y_will_be < staff_line_lut[0]: # the last line
+        if y_will_be > staff_line_lut[6] or y_will_be < staff_line_lut[0]: # the last line
             pygame.draw.line(surfo, (0, 0, 0), (x_will_be - 22, y_will_be), (x_will_be + 22, y_will_be), 2);
 
         cur_note_x += note_space;
@@ -157,52 +189,48 @@ def master_render() -> pygame.Surface:
     
     cursor_x = note_space * current_cursor_pos + c + SCROLL
     # TODO: make thi use actual semitoe
-    cursor_y = get_stf(get_semitonio(get_actual_semitone(N())), get_clefo(select_clef))
+    cursor_y = get_stf(get_semitonio(get_actual_semitone(N())), get_clefo(clef))
 
-    pygame.draw.line(surfo, (255, 255, 0), (cursor_x, staff_line_lut[0]), (cursor_x, staff_line_lut[5]), 8)
+    pygame.draw.line(surfo, (255, 255, 0), (cursor_x, staff_line_lut[0]), (cursor_x, staff_line_lut[6]), 8)
     pygame.draw.circle(surfo, (255, 255, 0), (cursor_x, cursor_y), 10)
 
     return surfo;
 
 select_semitone = 60
-select_clef = 0
+select_clef_idx = 5 #default to center clef
 select_duration = 1/4;
 select_accidental = None;
 
 font = pygame.font.Font(None, 24)
 
-
-"""
-clefs:
-Ultraclef: +12
-Violin clef: +8
-Acute clef: +4
-Semitonic clef: 0
-Baritone clef: -4
-Bass clef: -8
-Grave clef: -12
-9*4=36
-
-Semitonic clef: C
-Baritone clef: A#
-"""
+pygame.key.set_repeat(250, 55)
 
 running = True
 while running:
     for event in pygame.event.get():
         if event.type == pygame.QUIT:
             running = False
+
+        if event.type == NOTE_OFF_EVENT:
+            if last_preview_pitch is not None:
+                fs.noteoff(0, last_preview_pitch)
+                last_preview_pitch = None
+
         if event.type == pygame.KEYDOWN:
-            if event.key == pygame.K_RIGHT or event.key == pygame.K_l:
+            if event.key == pygame.K_RIGHT or event.key == pygame.K_l and (event.mod & pygame.KMOD_SHIFT):
+                SCROLL += 50
+            elif event.key == pygame.K_LEFT or event.key == pygame.K_j and (event.mod & pygame.KMOD_SHIFT):
+                SCROLL -= 50
+            elif event.key == pygame.K_RIGHT or event.key == pygame.K_l:
                 current_cursor_pos += 1
-            if event.key == pygame.K_LEFT or event.key == pygame.K_j:
+            elif event.key == pygame.K_LEFT or event.key == pygame.K_j:
                 current_cursor_pos -= 1
             current_cursor_pos = max(current_cursor_pos, 0)
 
             if (event.key == pygame.K_UP or event.key == pygame.K_i) and (event.mod & pygame.KMOD_CTRL):
-                select_clef += 1
+                select_clef_idx = (select_clef_idx - 1) % len(CLEFS)
             elif (event.key == pygame.K_DOWN or event.key == pygame.K_k) and (event.mod & pygame.KMOD_CTRL):
-                select_clef -= 1
+                select_clef_idx = (select_clef_idx + 1) % len(CLEFS)
             elif (event.key == pygame.K_UP or event.key == pygame.K_i) and (event.mod & pygame.KMOD_SHIFT):
                 select_duration *= 2
             elif (event.key == pygame.K_DOWN or event.key == pygame.K_k) and (event.mod & pygame.KMOD_SHIFT):
@@ -215,12 +243,16 @@ while running:
 
             # master note enter
             if event.key == pygame.K_SPACE and (event.mod & pygame.KMOD_SHIFT):
-                notes.insert(current_cursor_pos, N())
+                newnote = N()
+                notes.insert(current_cursor_pos, newnote)
+                preview_note(newnote)
             elif event.key == pygame.K_SPACE:
+                newnote = N()
                 if current_cursor_pos >= 0 and current_cursor_pos < len(notes):
-                    notes[current_cursor_pos] = N()
+                    notes[current_cursor_pos] = newnote
                 else:
                     notes.insert(current_cursor_pos, N())
+                preview_note(newnote)
 
             # delete
             elif event.key == pygame.K_q:
@@ -255,6 +287,11 @@ while running:
     text1 = font.render("Duration: " + str(select_duration), True, (255, 255, 255));
     screen.blit(text1, (210, yian))
 
+    clef_info = f"Clef ({select_clef_idx + 1}/{len(CLEFS)}): {CLEFS[select_clef_idx]['name']}"
+    text1 = font.render(clef_info, True, (255, 255, 255))
+    screen.blit(text1, (430, yian))
+
     pygame.display.flip()
 
+fs.delete()
 pygame.quit()
