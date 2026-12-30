@@ -1,9 +1,0 @@
-
-R0 = 5
-R1 = 10
-
-R1 = R0 => awesome
-
-label awesome
-R7 = 9
-endlabel

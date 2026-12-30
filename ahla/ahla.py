@@ -17,6 +17,37 @@ INSTRUCTIONS = {
 
 lev_in = []
 
+def preprocess(lines):
+    consts = {}
+    rest = []
+
+    for num, line in enumerate(lines, 1):
+        if not re.match(r"\s*const\b", line):
+            rest.append(line)
+            continue
+
+        match = re.fullmatch(r"\s*const\s+([A-Za-z_]\w*)\s*=\s*(\S+)\s*", line)
+        if not match:
+            raise ValueError(f"line {num}:syntax error: expected 'const name = value'")
+
+        name, value = match[1], match[2]
+        if name in consts or re.fullmatch(r"R\d+", name, re.I):
+            raise ValueError(f"line {num}: wrong or duplicate name '{name}'")
+
+        value = consts.get(value, value)  # so that i can have like const this = that
+        try:
+            consts[name] = str(int(value, 0))  # hex becomes decimal
+        except ValueError:
+            raise ValueError(f"line {num}: '{value}' is not a number")
+
+        rest.append("") # kep line numbers lined up
+
+    # whole words only so like if a word is part of another word
+    return [
+        re.sub(r"\b\w+\b", lambda m: consts.get(m[0], m[0]), line)
+        for line in rest
+    ]
+
 def check_reg(reg_str):
     if not re.fullmatch(r"R\d+", reg_str, re.I):
         print(f"error: invalid register '{reg_str}'")
@@ -37,6 +68,13 @@ def scope_error(type, opt=""):
         print(f"Error: wrong 'end' keyword: {opt}")
     sys.exit(1)
 
+JUMPS = {
+    "=":  ["JZ"],
+    "==": ["JZ"],
+    "!=": ["JNZ"],
+    ">":  ["JG"],
+    "<":  ["JL"],
+}
 
 levelsdeep = 0
 
@@ -47,10 +85,23 @@ def compile_line(line):
     if not line:
         return ""
 
-    # like r0 = r1 => smth
-    match = re.fullmatch(r"(R\d+)\s*=\s*(R\d+)\s*=>\s*(.+)", line, re.I)
+    # like r0 == r1 => yeah |=> nah
+    match = re.fullmatch(
+        r"(R\d+)\s*(==|!=|=|<|>)\s*(R\d+)"  # condition
+        r"\s*=>\s*(\w+)" # then
+        r"(?:\s*\|=>\s*(\w+))?", # else (optioal!)
+        line, re.I)
     if match:
-        return f"CMP {check_reg(match[1])}, {check_reg(match[2])}\nJZ {match[3]}"
+        left, op, right, then, other = match.groups()
+
+        out = [f"CMP {check_reg(left)}, {check_reg(right)}"]
+
+        out += [f"{jump} {then}" for jump in JUMPS[op]]
+
+        if other:
+            out.append(f"JMP {other}") #if not
+
+        return "\n".join(out)
 
     # like r0 = 10
     match = re.fullmatch(r"(R\d+)\s*=\s*(-?\d+)", line, re.I)
@@ -66,6 +117,11 @@ def compile_line(line):
     match = re.fullmatch(r"(R\d+)\s*=\s*\[(R\d+)\]", line, re.I)
     if match:
         return f"LOADR {check_reg(match[1])}, {check_reg(match[2])}"
+
+    # like [r0] = r3
+    match = re.fullmatch(r"\[(R\d+)\]\s*=\s*(R\d+)", line, re.I)
+    if match:
+        return f"STORER {check_reg(match[1])}, {check_reg(match[2])}"
 
     # like "label labelname"
     match = re.fullmatch(r"label\s+(.*?)\s*", line, re.I)
@@ -113,6 +169,8 @@ def compile_line(line):
 def compile_file(filename):
     with open(filename, "r") as f:
         lines = f.readlines()
+
+    lines = preprocess(lines)
 
     output = []
 

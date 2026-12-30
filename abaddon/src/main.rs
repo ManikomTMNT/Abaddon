@@ -453,7 +453,7 @@ fn main() {
 
     // cuz of appimg
     let base_dir = std::env::var("APPDIR").map(PathBuf::from).unwrap_or_else(|_| PathBuf::from("."));
-    let abin_path = base_dir.join("asm/main.abin");
+    let abin_path = base_dir.join("data/asm/main.abin");
 
     let _ = cpu.load_abin(abin_path.to_str().unwrap(), 0x0);
 
