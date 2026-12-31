@@ -7,7 +7,7 @@ edition = "2024"
 minifb = "0.29.1"
 
 [package.metadata.appimage]
-assets = ["asm"]
+assets = ["data"]
 auto_link = true
 auto_link_exclude_list = [
     "libc.so*",
