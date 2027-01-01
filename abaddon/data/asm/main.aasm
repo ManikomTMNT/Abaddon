@@ -1,6 +1,6 @@
 JMP game_start
 
-#snatch lib/drawsprite.aasm
+#snatch ahla/drawsprite.aasm
 #snatch sprite.aasm
 #snatch defs.aasm
 #snatch object.aasm

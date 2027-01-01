@@ -3,21 +3,59 @@ import sys
 import os
 
 INSTRUCTIONS = {
-    "MOV":  {"args": 2, "swap": False}, 
-    "ADD":  {"args": 2, "swap": False},
-    "SUB":  {"args": 2, "swap": False},
-    "CMP":  {"args": 2, "swap": False},
-    "MUL":  {"args": 2, "swap": False},
-    "NOT":  {"args": 1, "swap": False},
-    "SHL":  {"args": 1, "swap": False},
-    "SHR":  {"args": 1, "swap": False},
-    "PUSH": {"args": 1, "swap": False},
-    "POP":  {"args": 1, "swap": False},
+    # stack 'n flow
+    "NOP":    {"args": 0, "swap": False},
+    "JMP":    {"args": 1, "swap": False},
+    "JMPR":   {"args": 1, "swap": False},
+    "JZ":     {"args": 1, "swap": False},
+    "JNZ":    {"args": 1, "swap": False},
+    "JG":     {"args": 1, "swap": False},
+    "JL":     {"args": 1, "swap": False},
+    "CALL":   {"args": 1, "swap": False},
+    "RET":    {"args": 0, "swap": False},
+    "PUSH":   {"args": 1, "swap": False},
+    "POP":    {"args": 1, "swap": False},
+    "HLT":    {"args": 0, "swap": False},
+
+    # data mvmt & co.
+    "MOVI":   {"args": 2, "swap": False},
+    "MOV":    {"args": 2, "swap": False},
+    "LOAD":   {"args": 2, "swap": False},
+    "STORE":  {"args": 2, "swap": False},
+    "LOADR":  {"args": 2, "swap": False},
+    "STORER": {"args": 2, "swap": False},
+    "LOADB":  {"args": 2, "swap": False},
+    "STOREB": {"args": 2, "swap": False},
+
+    # logic!
+    "ADDI":   {"args": 2, "swap": False},
+    "SUBI":   {"args": 2, "swap": False},
+    "ADD":    {"args": 2, "swap": False},
+    "SUB":    {"args": 2, "swap": False},
+    "CMP":    {"args": 2, "swap": False},
+    "MUL":    {"args": 2, "swap": False},
+    "AND":    {"args": 2, "swap": False},
+    "OR":     {"args": 2, "swap": False},
+    "XOR":    {"args": 2, "swap": False},
+    "NOT":    {"args": 1, "swap": False},
+    "SHL":    {"args": 1, "swap": False},
+    "SHR":    {"args": 1, "swap": False},
+
+    # other crap
+    "GPUW":   {"args": 1, "swap": False},
+    "WIPE":   {"args": 1, "swap": False},
+    "BLIT":   {"args": 0, "swap": False},
+    "DEB":    {"args": 0, "swap": False},
 }
 
 lev_in = []
 
 def preprocess(lines):
+    lines = [
+        "" if re.match(r"^\s*#", line) else line
+        for line in lines
+    ]
+
     consts = {}
     rest = []
 
@@ -78,7 +116,7 @@ JUMPS = {
 
 levelsdeep = 0
 
-def compile_line(line):
+def compile_line(line, labels=None):
     global levelsdeep
     line = line.strip()
 
@@ -104,9 +142,10 @@ def compile_line(line):
         return "\n".join(out)
 
     # like r0 = 10
-    match = re.fullmatch(r"(R\d+)\s*=\s*(-?\d+)", line, re.I)
+    match = re.fullmatch(r"(R\d+)\s*=\s*(-?(?:0[xX][0-9a-fA-F]+|0[bB][01]+|0[oO][0-7]+|\d+))", line, re.I) #sometimes regex can simply be painful to look at
     if match:
-        return f"MOVI {check_reg(match[1])}, {match[2]}"
+        value = int(match[2], 0)
+        return f"MOVI {check_reg(match[1])}, {value}"
 
     # like r0 = r5
     match = re.fullmatch(r"(R\d+)\s*=\s*(R\d+)", line, re.I)
@@ -144,7 +183,11 @@ def compile_line(line):
 
     if match:
         mnemonic = match[1].upper()
-        args = [x.strip() for x in match[2].split(",")]
+        raw_args = match[2].strip()
+        args = []
+
+        if raw_args:
+            args = [x.strip() for x in match[2].split(",")]
 
         if mnemonic not in INSTRUCTIONS:
             raise ValueError(f"Unknown instruction: {mnemonic}")
@@ -154,14 +197,21 @@ def compile_line(line):
         if len(args) != info["args"]:
             raise ValueError(f"{mnemonic}: expected {info['args']} arguments")
 
-        for arg in args:
-            if arg.upper().startswith("R"):
-                check_reg(arg)
+        for i, arg in enumerate(args):
+            if re.fullmatch(
+                r"-?(?:0x[0-9a-f]+|0b[01]+|0o[0-7]+|\d+)",
+                arg,
+                re.I
+            ): #er, hex?
+                args[i] = str(int(arg, 0))
+
+            if args[i].upper().startswith("R"):
+                check_reg(args[i])
 
         if info["swap"]:
             args.reverse()
 
-        return f"{mnemonic} {', '.join(args)}"
+        return f"{mnemonic}" if not args else f"{mnemonic} {', '.join(args)}"
 
     raise ValueError(f"Unknown syntax: {line}")
 
@@ -172,10 +222,40 @@ def compile_file(filename):
 
     lines = preprocess(lines)
 
+    labels = {}
+    address = 0
+
+    # find labels
+    for num, line in enumerate(lines, 1):
+        line = line.strip()
+
+        if not line:
+            continue
+
+        match = re.fullmatch(r"label\s+(\w+)", line, re.I)
+
+        if match:
+            name = match[1]
+
+            if name in labels:
+                raise ValueError(f"line {num}: duplicate label '{name}'")
+
+            labels[name] = address
+
+        elif re.fullmatch(r"endlabel", line, re.I):
+            continue
+
+        else:
+            address += 4
+
+    # cpmopile!
     output = []
 
-    for line in lines:
-        output.append(compile_line(line))
+    for num, line in enumerate(lines, 1):
+        try:
+            output.append(compile_line(line, labels))
+        except Exception as e:
+            raise ValueError(f"line {num}: {e}")
 
     return output
 

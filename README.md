@@ -19,14 +19,19 @@ NOTE: Controls are IJKL not arrow keys (for now)
 * **CPU speed:** 12MHz (subject to change)
 * **Memory Amount** 65536 bytes (the max as far as i know cuz its 16 bit)\
 
-## How to run (for now):
-**the project itself**: go here https://github.com/ManikomTMNT/Abaddon/releases and download the (linux) zip which has an appimage; or you can go to /abaddon and run "cargo run --release"
+## How to Run (for now)
 
-**the sprite editor**: Its in src/spriteedit.py. pygame & pygame-widgets needed.
+* **VM:** Download from [Releases](https://github.com/ManikomTMNT/Abaddon/releases) (includes a linux appimage, Windows build coming later someday), or run ./run.sh
+* **Sprite editor (`AbSprEdit`):** `abspredit/spriteedit.py` (ill prob get rid of this soon)
+* **Image converter (`ABImgCon`):** `abimgcon/imgcon.py`
+* **"Notation" tool (`Notato`):** `notato/notato.py`
+* **Assembler tool (`AASM`):** `aasm/asm.py`
+* **High(er) level assembler (`AHLA`):** `ahla/ahla.py`
 
 **requirements**:
-Sprite editor: pygame
-Python img converter: pillow
+AbSprEdit: pygame, pygame-widgets\
+ABImgCon: pillow\
+Notato: pyfluidsynth, pygame, fluidsynth\
 \
 \
 (made without ai)

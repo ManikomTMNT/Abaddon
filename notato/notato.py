@@ -115,6 +115,68 @@ def preview_note(note: Note, bpm: int = 120):
 
 last_preview_pitch = None
 
+PLAY_BPM = 160
+PLAY_NOTE_OFF_EVENT = pygame.USEREVENT + 2
+
+playing = False
+play_index = 0
+play_pitch = None
+play_next_ms = 0
+
+def stop_playback():
+    global playing, play_index, play_pitch, play_next_ms
+    playing = False
+    play_index = 0
+    play_next_ms = 0
+    pygame.time.set_timer(PLAY_NOTE_OFF_EVENT, 0)
+    if play_pitch is not None:
+        fs.noteoff(0, play_pitch)
+        play_pitch = None
+
+def start_playback(start_idx: int = 0):
+    global playing, play_index, play_pitch, play_next_ms
+    if not notes:
+        return
+    stop_playback()
+    # silence singular norte prevs
+    if last_preview_pitch is not None:
+        fs.noteoff(0, last_preview_pitch)
+        pygame.time.set_timer(NOTE_OFF_EVENT, 0)
+    playing = True
+    play_index = max(0, min(start_idx, len(notes) - 1))
+    play_pitch = None
+    play_next_ms = pygame.time.get_ticks()
+
+def update_playback(now_ms: int):
+    global playing, play_index, play_pitch, play_next_ms, current_cursor_pos
+    if not playing:
+        return
+    if now_ms < play_next_ms:
+        return
+
+    if play_index >= len(notes):
+        stop_playback()
+        return
+
+    note = notes[play_index]
+    current_cursor_pos = play_index
+
+    whole_note_ms = (60 / PLAY_BPM) * 4 * 1000
+    dur_ms = max(10, int(note.duration * whole_note_ms))
+    gate_ms = max(10, int(dur_ms * 0.9))  # tiny gap so , uh, no overlap?
+
+    if not note.rest:
+        pitch = get_actual_semitone(note)
+        fs.noteon(0, pitch, 100)
+        play_pitch = pitch
+        pygame.time.set_timer(PLAY_NOTE_OFF_EVENT, gate_ms, loops=1)
+    else:
+        play_pitch = None
+
+    play_index += 1
+    play_next_ms = now_ms + dur_ms
+
+
 def N():
     return Note(select_semitone, select_duration, select_accidental, False)
 
@@ -216,6 +278,11 @@ while running:
                 fs.noteoff(0, last_preview_pitch)
                 last_preview_pitch = None
 
+        if event.type == PLAY_NOTE_OFF_EVENT:
+            if play_pitch is not None:
+                fs.noteoff(0, play_pitch)
+                play_pitch = None
+                
         if event.type == pygame.KEYDOWN:
             if event.key == pygame.K_RIGHT or event.key == pygame.K_l and (event.mod & pygame.KMOD_SHIFT):
                 SCROLL += 50
@@ -240,6 +307,13 @@ while running:
             elif event.key == pygame.K_DOWN or event.key == pygame.K_k:
                 select_semitone -= 1
 
+            if event.key == pygame.K_p:# PLAY
+                if playing:
+                    stop_playback()
+                else:
+                    start_playback(current_cursor_pos)
+            elif event.key == pygame.K_ESCAPE and playing:
+                stop_playback()
 
             # master note enter
             if event.key == pygame.K_SPACE and (event.mod & pygame.KMOD_SHIFT):
@@ -269,7 +343,7 @@ while running:
             elif event.key == pygame.K_n:
                 select_accidental = None
 
-
+    update_playback(pygame.time.get_ticks())
     screen.fill((215, 215, 215))
 
     screen.blit(master_render(), (0, 0))
@@ -294,4 +368,5 @@ while running:
     pygame.display.flip()
 
 fs.delete()
+stop_playback()
 pygame.quit()
