@@ -52,7 +52,7 @@ lev_in = []
 
 def preprocess(lines):
     lines = [
-        "" if re.match(r"^\s*#", line) else line
+        line.split("#", 1)[0]
         for line in lines
     ]
 
@@ -73,10 +73,14 @@ def preprocess(lines):
             raise ValueError(f"line {num}: wrong or duplicate name '{name}'")
 
         value = consts.get(value, value)  # so that i can have like const this = that
-        try:
-            consts[name] = str(int(value, 0))  # hex becomes decimal
-        except ValueError:
-            raise ValueError(f"line {num}: '{value}' is not a number")
+
+        if re.fullmatch(r"R\d+", value, re.I):
+            consts[name] = check_reg(value)
+        else:
+            try:
+                consts[name] = str(int(value, 0))  # hex becomes decimal
+            except ValueError:
+                raise ValueError(f"line {num}: '{value}' is not a number")
 
         rest.append("") # kep line numbers lined up
 
@@ -115,14 +119,59 @@ JUMPS = {
 }
 
 levelsdeep = 0
+save_regs = []
+VALUE_RE = r"(?:-?(?:0[xX][0-9a-fA-F]+|0[bB][01]+|0[oO][0-7]+|\d+)|[A-Za-z_]\w*)"
 
+def resolve_value(value, labels=None):
+    try:
+        return str(int(value, 0))
+    except ValueError:
+        pass
+
+    if labels and value in labels:
+        return str(labels[value])
+
+    return value
+
+
+def check_value(value, labels=None):
+    resolved = resolve_value(value, labels)
+
+    if not re.fullmatch(r"-?\d+", resolved):
+        raise ValueError(f"unknown value '{value}'")
+
+    return resolved
+
+LIST = r"\w+(?:\s*,\s*\w+)*"
 def compile_line(line, labels=None):
-    global levelsdeep
+    global levelsdeep, save_regs
     line = line.strip()
 
     if not line:
         return ""
 
+    match = re.fullmatch(
+        rf"(R\d+)\s*(\+=|-=|<<=|>>=)\s*({VALUE_RE})",
+        line,
+        re.I
+    )
+
+    if match:
+        reg, op, value = match.groups()
+        reg = check_reg(reg)
+
+        if op in ("<<=", ">>="):
+            count = int(check_value(value, labels))
+            name = "SHL" if op == "<<=" else "SHR"
+            return "\n".join([f"{name} {reg}"] * count)
+
+        name = "ADD" if op == "+=" else "SUB"
+
+        if re.fullmatch(r"R\d+", value, re.I):
+            return f"{name} {reg}, {check_reg(value)}"
+
+        return f"{name}I {reg}, {check_value(value, labels)}"
+    
     # like r0 == r1 => yeah |=> nah
     match = re.fullmatch(
         r"(R\d+)\s*(==|!=|=|<|>)\s*(R\d+)"  # condition
@@ -141,16 +190,22 @@ def compile_line(line, labels=None):
 
         return "\n".join(out)
 
-    # like r0 = 10
-    match = re.fullmatch(r"(R\d+)\s*=\s*(-?(?:0[xX][0-9a-fA-F]+|0[bB][01]+|0[oO][0-7]+|\d+))", line, re.I) #sometimes regex can simply be painful to look at
-    if match:
-        value = int(match[2], 0)
-        return f"MOVI {check_reg(match[1])}, {value}"
+    # like r0 = 10 or r0 = r5
+    match = re.fullmatch(
+        rf"(R\d+)\s*=\s*({VALUE_RE})",
+        line,
+        re.I
+    )
 
-    # like r0 = r5
-    match = re.fullmatch(r"(R\d+)\s*=\s*(R\d+)", line, re.I)
     if match:
-        return f"MOV {check_reg(match[1])}, {check_reg(match[2])}"
+        dest, value = match.groups()
+        dest = check_reg(dest)
+
+        if re.fullmatch(r"R\d+", value, re.I):
+            return f"MOV {dest}, {check_reg(value)}"
+
+        value = check_value(value, labels)
+        return f"MOVI {dest}, {value}"
 
     # like r0 = [r5]
     match = re.fullmatch(r"(R\d+)\s*=\s*\[(R\d+)\]", line, re.I)
@@ -177,8 +232,29 @@ def compile_line(line, labels=None):
         levelsdeep -= 1
         return ""
 
-    # actual instructions
+    # like save (this, that, those)
+    match = re.fullmatch(rf"save(?:\s+|\s*\()\s*({LIST})\s*\)?", line, re.I)
+    if match:
+        save_regs = [check_reg(r.strip()) for r in match[1].split(",")]
+        lev_in.append("save")
+        levelsdeep += 1
+        s = ""
+        for r in save_regs:
+            s += f"PUSH {r}\n"
+        return s
+    
+    match = re.fullmatch(r"endsave", line, re.I)
+    if match:
+        if not lev_in or lev_in.pop() != "save":
+            scope_error(1)
+        
+        levelsdeep -= 1
+        s = ""
+        for r in reversed(save_regs):
+            s += f"POP {r}\n"
+        return s
 
+    # actual instructions
     match = re.fullmatch(r"([A-Za-z]+)\s*\((.*)\)", line)
 
     if match:
@@ -221,11 +297,23 @@ def compile_file(filename):
         lines = f.readlines()
 
     lines = preprocess(lines)
-
+    # pre register laels
     labels = {}
+
+    for line in lines:
+        match = re.fullmatch(r"\s*label\s+(\w+)\s*", line, re.I)
+
+        if match:
+            name = match[1]
+
+            if name in labels:
+                raise ValueError(f"duplicate label '{name}'")
+
+            labels[name] = 0
+
+    # get TRUE label addresses
     address = 0
 
-    # find labels
     for num, line in enumerate(lines, 1):
         line = line.strip()
 
@@ -235,18 +323,17 @@ def compile_file(filename):
         match = re.fullmatch(r"label\s+(\w+)", line, re.I)
 
         if match:
-            name = match[1]
-
-            if name in labels:
-                raise ValueError(f"line {num}: duplicate label '{name}'")
-
-            labels[name] = address
+            labels[match[1]] = address
 
         elif re.fullmatch(r"endlabel", line, re.I):
             continue
 
         else:
-            address += 4
+            try:
+                generated = compile_line(line, labels)
+                address += 4 * len(generated.splitlines())
+            except Exception as e:
+                raise ValueError(f"line {num}: {e}")
 
     # cpmopile!
     output = []

@@ -1,13 +1,17 @@
-
-# R0 spr data ptr
-# R1 whats in it
-# R2 crap
-# R3 width
-# R4 height
-# R5 pallete len
-# R6 counter
-# R7 current Y
-# R8 current X
+const sprite_ptr = R0
+const right_edge = R3
+const bottom_edge = R4
+const palette_start = R5
+const loaded_index = R6
+const cur_y = R7
+const cur_x = R8
+const left_x = R9
+const top_y = R10
+const gpu_x = R11
+const gpu_y = R12
+const red = R13
+const green = R14
+const blue = R15
 
 label draw_sprite
     PUSH(R6)
@@ -21,70 +25,62 @@ label draw_sprite
     PUSH(R14)
     PUSH(R15)
 
-    # x, y, loaded color
-    R9 = R1
-    R10 = R2
-    R6 = 0
+    # arrive as x and y then get reused as temps
+    left_x = R1
+    top_y = R2
+    loaded_index = 0
 
-    # width tp right edge
-    R3 = [R0]
-    ADD(R3, R9)
-    ADDI(R0, 2)
+    # header
+    right_edge = [sprite_ptr]
+    right_edge += left_x
+    sprite_ptr += 2
+    bottom_edge = [sprite_ptr]
+    bottom_edge += top_y
+    sprite_ptr += 2
 
-    # height to bottom edge
-    R4 = [R0]
-    ADD(R4, R10)
-    ADDI(R0, 2)
-
-    # palette length (then skip paidding!)
-    R2 = [R0]
-    ADDI(R0, 4)
-
-    # palette start
-    R5 = R0
-    SHL(R2)
-    SHL(R2)
-    SHL(R2)
-    ADD(R0, R2)
+    # palette length then skip padding
+    R2 = [sprite_ptr]
+    sprite_ptr += 4
+    palette_start = sprite_ptr
+    R2 <<= 3
+    sprite_ptr += R2
 
     # skip the marker
-    ADDI(R0, 2)
+    sprite_ptr += 2
 
-    R7 = R10
-    R8 = R9
+    cur_y = top_y
+    cur_x = left_x
 
     label sprite_pixel
-        ADDI(R0, 2)
-        R1 = [R0]
+        sprite_ptr += 2
+        R1 = [sprite_ptr]
         R2 = 0
         R1 == R2 => sprite_skip
-        R1 == R6 => sprite_plot
+        R1 == loaded_index => sprite_plot
 
-        # whats the new color?
-        R6 = R1
+        # get the new color
+        loaded_index = R1
         R2 = R1
-        SHL(R2)
-        SHL(R2)
-        SHL(R2)
-        ADD(R2, R5)
-        R13 = [R2]
-        ADDI(R2, 2)
-        R14 = [R2]
-        ADDI(R2, 2)
-        R15 = [R2]
+        R2 <<= 3
+        R2 += palette_start
+        red = [R2]
+        R2 += 2
+        green = [R2]
+        R2 += 2
+        blue = [R2]
 
         label sprite_plot
-            R11 = R8
-            R12 = R7
-            GPUW(R11)
+            gpu_x = cur_x
+            gpu_y = cur_y
+            GPUW(gpu_x)
         endlabel
 
         label sprite_skip
-            ADDI(R8, 1)
-            R8 != R3 => sprite_pixel
-            R8 = R9
-            ADDI(R7, 1)
-            R7 != R4 => sprite_pixel
+            cur_x += 1
+            cur_x != right_edge => sprite_pixel
+            cur_x = left_x
+            cur_y += 1
+            cur_y != bottom_edge => sprite_pixel
         endlabel
     endlabel
 

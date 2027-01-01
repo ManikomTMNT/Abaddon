@@ -98,4 +98,33 @@ player_save_coords:
     STORER R5, R0
     ADDI R5, 2 # to Y
     STORER R5, R1
+
+check_hit:
+    MOVI R2, BULL_ARRAY
+    MOVI R5, 64 #amt of bulls to check
+
+player_check_bull_hit_loop:
+    LOADB R3, R2 #active
+    MOVI R4, 0
+    CMP R3, R4 #check if active
+    JZ player_check_bull_hit_loop_next
+
+    PUSH R2
+    ADDI R2, 1 #goto x
+    LOADR R3, R2
+
+    SUB R0, R3 #r0 points to x so whatever
+    ADDI R0, 4 #cuz some reason
+
+    MOVI R2, 
+
+    ADDI R2, 2 #goto Y
+    LOADR R3, R2
+
+    POP R2 #back to "active"
+
+player_check_bull_hit_loop_next:
+    ADDI R2, 16 #next bull
+    SUBI R5, 1 #less bulls to check!
+    JNZ player_check_bull_hit_loop
     RET

@@ -1,5 +1,5 @@
 #snatch defs.aasm
-#snatch player.aasm
+#snatch ahla/player.aasm
 
 spawn_bull:
     PUSH R6

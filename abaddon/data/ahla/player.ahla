@@ -1,0 +1,212 @@
+const PLAYER_PTR = R7
+
+save (R2, R3, R4, R7)
+endsave
+
+label player_update
+    MOVI(R1, IO_KEYS)
+    LOADB(R4, R1) # R4 = full key bitmask
+
+    # horiz
+    MOV(R5, PLAYER_PTR)
+    R5 += 1 # R5 ptr to x
+    LOADR(R0, R5) # R0 current x
+
+    MOV(R2, R4)
+    MOVI(R3, KEY_RIGHT)
+    AND(R2, R3)
+    JZ(player_check_left)
+    R0 += 2 # movement
+
+endlabel
+
+label player_check_left
+    MOV(R2, R4)
+    MOVI(R3, KEY_LEFT)
+    AND(R2, R3)
+    JZ(player_check_up)
+    R0 -= 2
+
+endlabel
+
+label player_check_up
+    R5 += 2 # skip x & go to y!
+    LOADR(R1, R5) # R1 current y
+
+    MOV(R2, R4)
+    MOVI(R3, KEY_UP)
+    AND(R2, R3)
+    JZ(player_check_down)
+    R1 -= 2
+
+endlabel
+
+label player_check_down
+    MOV(R2, R4)
+    MOVI(R3, KEY_DOWN)
+    AND(R2, R3)
+    JZ(player_check_shoot)
+    R1 += 2
+
+endlabel
+
+label player_check_shoot
+    MOV(R2, R4)
+    MOVI(R3, KEY_A)
+    AND(R2, R3)
+    JZ(player_save_coords)
+
+    PUSH(R0)
+    PUSH(R1)
+    PUSH(R2)
+
+    MOVI(R2, PLAYER_BULLCOOLDOWN)
+    LOADB(R0, R2)
+    MOVI(R1, 0)
+    CMP(R0, R1)
+    JZ(shoot_check_key)
+    R0 -= 1
+    STOREB(R2, R0)
+    JMP(shoot_pop_and_skip)
+
+endlabel
+
+label shoot_check_key
+    MOV(R2, R4)
+    MOVI(R3, KEY_A)
+    AND(R2, R3)
+    JZ(shoot_pop_and_skip)
+
+    MOVI(R2, PLAYER_BULLCOOLDOWN)
+    MOVI(R0, 4) # cooldown frames after firing
+    STOREB(R2, R0)
+
+    POP(R2)
+    POP(R1)
+    POP(R0)
+
+    PUSH(R1)
+    PUSH(R2)
+    PUSH(R3)
+
+    # MOVI(R0, 60)
+
+    # here, R0 is x so its okay
+    # and R5 still points to y
+    STORER(R5, R1)
+    MOVI(R2, 0)
+    MOVI(R3, -8)
+    CALL(spawn_bull)
+
+    POP(R3)
+    POP(R2)
+    POP(R1)
+    JMP(player_save_coords)
+
+endlabel
+
+label shoot_pop_and_skip
+    POP(R2)
+    POP(R1)
+    POP(R0)
+
+endlabel
+
+label player_save_coords
+    R5 -= 2 # go back to x
+    STORER(R5, R0)
+    R5 += 2 # to Y
+    STORER(R5, R1)
+
+endlabel
+
+label check_hit
+    MOVI(R2, BULL_ARRAY)
+    MOVI(R5, 64) # amt of bulls to check
+
+endlabel
+label player_check_bull_hit_loop
+    LOADB(R3, R2) # active
+    MOVI(R4, 0)
+    CMP(R3, R4)
+    JZ(player_check_bull_hit_loop_next)
+
+    PUSH(R2)
+
+    # check X dist
+    R2 += 1
+    LOADR(R3, R2) # bullet X
+
+    MOV(R4, R0)
+    SUB(R4, R3) # player X minus bullet X
+
+    # Absolute distance
+    MOVI(R5, 0)
+    CMP(R4, R5)
+    JG(bull_x_positive)
+    MOV(R5, R4)
+    NOT(R5)
+    R5 += 1
+    JMP(bull_x_check)
+
+    endlabel
+
+label bull_x_positive
+    MOV(R5, R4)
+
+    endlabel
+
+label bull_x_check
+    MOVI(R4, 4)
+    CMP(R5, R4)
+    JG(player_check_bull_hit_restore)
+
+    # check y dist
+    POP(R2)
+    PUSH(R2)
+
+    R2 += 3
+    LOADR(R3, R2) # bullet Y
+
+    MOV(R4, R1)
+    SUB(R4, R3)
+
+    MOVI(R5, 0)
+    CMP(R4, R5)
+    JG(bull_y_positive)
+    MOV(R5, R4)
+    NOT(R5)
+    R5 += 1
+    JMP(bull_y_check)
+
+    endlabel
+
+label bull_y_positive
+    MOV(R5, R4)
+
+    endlabel
+
+label bull_y_check
+    MOVI(R4, 4)
+    CMP(R5, R4)
+    JG(player_check_bull_hit_restore)
+
+    # A COLLISION HAS HAPPENED!
+    DEB()
+
+    endlabel
+
+label player_check_bull_hit_restore
+    POP(R2)
+
+    endlabel
+
+label player_check_bull_hit_loop_next
+    R2 += 16
+    R5 -= 1
+    JNZ(player_check_bull_hit_loop)
+    RET()
+
+endlabel
+
+    RET()

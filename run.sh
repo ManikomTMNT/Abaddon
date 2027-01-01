@@ -1,4 +1,5 @@
 
+set -e
 clear
 
 mkdir -p abaddon/data/asm/ahla/

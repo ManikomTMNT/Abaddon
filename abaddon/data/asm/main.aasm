@@ -4,7 +4,7 @@ JMP game_start
 #snatch sprite.aasm
 #snatch defs.aasm
 #snatch object.aasm
-#snatch player.aasm
+#snatch ahla/player.aasm
 #snatch bullet.aasm
 
 game_start:

@@ -1,5 +1,5 @@
 #snatch defs.aasm
-#snatch player.aasm
+#snatch ahla/player.aasm
 #snatch enemy1.aasm
 
 spawn_obj:
